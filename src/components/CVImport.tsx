@@ -66,9 +66,14 @@ export default function CVImport({ onImportSuccess }: CVImportProps) {
     }
   };
 
-  // Handle manual file upload (TXT, JSON, PDF, DOCX/DOC)
+  // Handle manual file upload (TXT, JSON, PDF and DOCX).
   const handleFile = (file: File) => {
-    if (file.type === "application/json" || file.name.endsWith(".json")) {
+    if (file.size > 6 * 1024 * 1024) {
+      setError("The selected file is too large. Please use a file smaller than 6 MB.");
+      return;
+    }
+
+    if (file.type === "application/json" || file.name.toLowerCase().endsWith(".json")) {
       const reader = new FileReader();
       reader.onload = (e) => {
         try {
@@ -175,7 +180,7 @@ export default function CVImport({ onImportSuccess }: CVImportProps) {
             ref={fileInputRef}
             onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
             className="hidden"
-            accept=".txt,.json,.pdf,.docx,.doc"
+            accept=".txt,.json,.pdf,.docx"
           />
           <div className="p-4 bg-emerald-50 rounded-full text-emerald-600 mb-4">
             <Upload className="w-8 h-8" />

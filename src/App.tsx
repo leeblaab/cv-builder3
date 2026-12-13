@@ -1,19 +1,33 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Sparkles, FileText, UploadCloud, Edit3, Settings2, Printer, Check, Copy, Download, RefreshCw, Layers, Loader2, LogOut, Cloud, CloudOff, Lock, Info } from "lucide-react";
+import { Sparkles, FileText, UploadCloud, Edit3, Settings2, Printer, Check, Copy, Download, RefreshCw, Layers, Loader2, LogOut, Cloud, CloudOff, Lock, Info, Library } from "lucide-react";
 import { CVData, CVTemplateId, TailoredCVResult, TemplateStyle } from "./types";
 import { initialCV, sampleJobDescription } from "./initialCV";
 import CVForm from "./components/CVForm";
 import CVImport from "./components/CVImport";
 import CVDocumentPreview from "./components/CVDocumentPreview";
+import CVLibrary from "./components/CVLibrary";
 import JobTailor from "./components/JobTailor";
 import TailoredResult from "./components/TailoredResult";
 import { buildCVPdf, sanitizePdfFilename } from "./utils/cvPdf";
 import { User } from "@supabase/supabase-js";
-import { supabase } from "./supabase";
+import { supabase, supabaseConfigured } from "./supabase";
 import AuthScreen from "./components/AuthScreen";
 import LandingPage from "./components/LandingPage";
 import BillingModal from "./components/BillingModal";
 import { createSerialTaskQueue } from "./utils/serialTaskQueue";
+import useCvWorkspace from "./hooks/useCvWorkspace";
+import {
+  createWorkspaceDocument,
+  duplicateWorkspaceDocument,
+  renameWorkspaceDocument,
+  deleteWorkspaceDocument,
+  setActiveWorkspaceDocument,
+  updateWorkspaceMasterProfile,
+} from "./utils/cvWorkspace";
+import {
+  commitActiveDocument,
+  documentEditorContent,
+} from "./utils/cvWorkspaceSync";
 
 export default function App() {
   const [cvData, setCVData] = useState<CVData>(initialCV);
@@ -41,131 +55,85 @@ export default function App() {
   const [isGuestMode, setIsGuestMode] = useState(false);
   const [showAuthMode, setShowAuthMode] = useState<"signin" | "signup" | null>(null);
 
+  // Workspace view: the editor or the CV Library panel
+  const [workspaceView, setWorkspaceView] = useState<"editor" | "library">("editor");
+  // When true, the editor form is bound to the Master Profile instead of a CV document
+  const [editingMaster, setEditingMaster] = useState(false);
 
-  // Monitor Supabase auth state
+  // CV workspace (Phase 2): Master Profile + documents, browser-local storage.
+  const { workspace, setWorkspace, activeDocument } = useCvWorkspace(user, isGuestMode, cvData);
+
+  // Monitor Supabase auth state (single hydration path — Phase 1 consolidation).
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      const currentUser = session?.user ?? null;
-      setUser(currentUser as any);
-      if (currentUser) {
-        setAuthLoading(true);
-        try {
-          const { data, error } = await supabase
-            .from("users")
-            .select("*")
-            .eq("id", currentUser.id)
-            .single();
+    if (!supabaseConfigured) {
+      // No Supabase env: cloud auth/sync are off; local editing and the guest
+      // sandbox keep working without a live session.
+      setAuthLoading(false);
+      return;
+    }
 
-          if (error && error.code !== "PGRST116") {
-            throw error;
-          }
-
-          if (data) {
-            if (data.cv_data) {
-              setCVData(data.cv_data);
-            }
-            if (data.tailor_result) {
-              setTailorResult(data.tailor_result);
-            }
-            if (data.plan) {
-              setUserPlan(data.plan as any);
-            } else {
-              setUserPlan("free");
-            }
-            if (data.monthly_usage !== undefined) {
-              setMonthlyUsage(data.monthly_usage);
-            } else {
-              setMonthlyUsage(0);
-            }
-          } else {
-            // First time user, save default sample cvData
-            const { error: insertError } = await supabase
-              .from("users")
-              .insert({
-                id: currentUser.id,
-                cv_data: initialCV,
-                plan: "free",
-                monthly_usage: 0,
-                updated_at: new Date().toISOString()
-              });
-            if (insertError) throw insertError;
-            setUserPlan("free");
-            setMonthlyUsage(0);
-          }
-        } catch (error) {
-          console.error("Error loading user profile from Supabase:", error);
-        } finally {
-          setLoadCompleted(true);
-          setAuthLoading(false);
-        }
-      } else {
+    const hydrateFromSession = async (currentUser: User | null) => {
+      setUser(currentUser);
+      if (!currentUser) {
         setAuthLoading(false);
         setLoadCompleted(false);
         setTailorResult(null);
         setUserPlan("free");
         setMonthlyUsage(0);
+        return;
       }
-    });
+      setAuthLoading(true);
+      try {
+        const { data, error } = await supabase
+          .from("users")
+          .select("*")
+          .eq("id", currentUser.id)
+          .single();
 
-    // Also check initial session
-    const checkInitialSession = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      const currentUser = session?.user ?? null;
-      setUser(currentUser as any);
-      if (currentUser) {
-        setAuthLoading(true);
-        try {
-          const { data, error } = await supabase
-            .from("users")
-            .select("*")
-            .eq("id", currentUser.id)
-            .single();
-
-          if (error && error.code !== "PGRST116") {
-            throw error;
-          }
-
-          if (data) {
-            if (data.cv_data) {
-              setCVData(data.cv_data);
-            }
-            if (data.tailor_result) {
-              setTailorResult(data.tailor_result);
-            }
-            if (data.plan) {
-              setUserPlan(data.plan as any);
-            } else {
-              setUserPlan("free");
-            }
-            if (data.monthly_usage !== undefined) {
-              setMonthlyUsage(data.monthly_usage);
-            } else {
-              setMonthlyUsage(0);
-            }
-          } else {
-            // First time user, save default sample cvData
-            const { error: insertError } = await supabase
-              .from("users")
-              .insert({
-                id: currentUser.id,
-                cv_data: initialCV,
-                plan: "free",
-                monthly_usage: 0,
-                updated_at: new Date().toISOString()
-              });
-            if (insertError) throw insertError;
-            setUserPlan("free");
-            setMonthlyUsage(0);
-          }
-        } catch (error) {
-          console.error("Error loading user profile from Supabase:", error);
-        } finally {
-          setLoadCompleted(true);
-          setAuthLoading(false);
+        if (error && error.code !== "PGRST116") {
+          throw error;
         }
+
+        if (data) {
+          if (data.cv_data) {
+            setCVData(data.cv_data);
+          }
+          if (data.tailor_result) {
+            setTailorResult(data.tailor_result);
+          }
+          setUserPlan((data.plan as "free" | "pro" | "unlimited") ?? "free");
+          setMonthlyUsage(typeof data.monthly_usage === "number" ? data.monthly_usage : 0);
+        } else {
+          // First time user, save default sample cvData
+          const { error: insertError } = await supabase
+            .from("users")
+            .insert({
+              id: currentUser.id,
+              cv_data: initialCV,
+              plan: "free",
+              monthly_usage: 0,
+              updated_at: new Date().toISOString()
+            });
+          if (insertError) throw insertError;
+          setUserPlan("free");
+          setMonthlyUsage(0);
+        }
+      } catch (error) {
+        console.error("Error loading user profile from Supabase:", error);
+      } finally {
+        setLoadCompleted(true);
+        setAuthLoading(false);
       }
     };
-    checkInitialSession();
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      void hydrateFromSession(session?.user ?? null);
+    });
+
+    // getSession() fires an INITIAL_SESSION event through the same listener,
+    // so hydration runs exactly once per identity change. Unsubscribe cancels
+    // any in-flight hydration when the component goes away.
+    void supabase.auth.getSession();
 
     return () => subscription.unsubscribe();
   }, []);
@@ -179,9 +147,13 @@ export default function App() {
     const userId = user.id;
     const cvSnapshot = cvData;
     const tailorSnapshot = tailorResult;
-    setCloudSaving("saving");
+    setCloudSaving(supabaseConfigured ? "saving" : "idle");
 
     const delayDebounceFn = setTimeout(() => {
+      if (!supabaseConfigured) {
+        setCloudSaving("idle");
+        return;
+      }
       void saveQueue.current.enqueue(async () => {
         const { error } = await supabase
           .from("users")
@@ -202,6 +174,33 @@ export default function App() {
 
     return () => clearTimeout(delayDebounceFn);
   }, [cvData, tailorResult, user, loadCompleted]);
+
+  // Mirror live editor edits into the active workspace document (debounced).
+  // The workspace store is browser-local; the legacy cloud autosave above is
+  // unchanged. Master-profile edit mode is committed explicitly via its banner.
+  useEffect(() => {
+    if (!workspace || !activeDocument || editingMaster) return;
+    if (cvData === activeDocument.cvData) return;
+    const timer = setTimeout(() => {
+      setWorkspace((current) => {
+        if (!current || !current.activeDocumentId || current.activeDocumentId !== workspace.activeDocumentId) return current;
+        const tailored = previewData === "tailored" ? tailorResult : null;
+        const withTailor = commitActiveDocument(current, cvData, tailored);
+        // Keep the version number stable for keystroke-level mirrors;
+        // commitActiveDocument already stamped updatedAt and the tailor snapshot.
+        const previous = workspace.documents.find((doc) => doc.id === current.activeDocumentId);
+        if (!previous) return withTailor;
+        return {
+          ...withTailor,
+          documents: withTailor.documents.map((doc) =>
+            doc.id === current.activeDocumentId ? { ...doc, version: previous.version } : doc
+          ),
+        };
+      });
+    }, 800);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cvData, tailorResult, previewData, editingMaster, workspace?.activeDocumentId, Boolean(workspace)]);
 
   // Success hook when Gemini parses raw text CV
   const handleImportSuccess = (parsedData: CVData) => {
@@ -232,6 +231,94 @@ export default function App() {
     setTailorResult(null);
     setPreviewData("original");
     setActiveTab("tailor");
+  };
+
+  // ---- CV Library (workspace) handlers -------------------------------------
+
+  const handleOpenDocument = (documentId: string) => {
+    if (!workspace || !activeDocument) return;
+    const committed = commitActiveDocument(workspace, cvData, previewData === "tailored" ? tailorResult : null);
+    const next = setActiveWorkspaceDocument(committed, documentId);
+    const opened = next.documents.find((doc) => doc.id === documentId)!;
+    setWorkspace(next);
+    setCVData(documentEditorContent(opened).cvData);
+    setTailorResult(null);
+    setPreviewData("original");
+    setPdfTemplate(opened.templateId);
+    setWorkspaceView("editor");
+    setActiveTab("edit");
+  };
+
+  const handleCreateFromMaster = () => {
+    if (!workspace) return;
+    const rawTitle = window.prompt("Title for the new CV document:", "New CV");
+    if (rawTitle === null) return;
+    const rawRole = window.prompt("Target role (optional):", "");
+    if (rawRole === null) return;
+    try {
+      const committed = commitActiveDocument(workspace, cvData, previewData === "tailored" ? tailorResult : null);
+      const next = createWorkspaceDocument(committed, {
+        title: rawTitle,
+        targetRole: rawRole,
+        templateId: pdfTemplate,
+      });
+      setWorkspace(next);
+      const created = next.documents.find((doc) => doc.id === next.activeDocumentId)!;
+      setCVData(documentEditorContent(created).cvData);
+      setTailorResult(null);
+      setPreviewData("original");
+      setWorkspaceView("editor");
+      setActiveTab("edit");
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Could not create the document.");
+    }
+  };
+
+  const handleDuplicateDocument = (documentId: string) => {
+    if (!workspace) return;
+    try {
+      const committed = commitActiveDocument(workspace, cvData, previewData === "tailored" ? tailorResult : null);
+      const next = duplicateWorkspaceDocument(committed, documentId);
+      setWorkspace(next);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Could not duplicate the document.");
+    }
+  };
+
+  const handleRenameDocument = (documentId: string, title: string) => {
+    if (!workspace) return;
+    setWorkspace(renameWorkspaceDocument(workspace, documentId, title));
+  };
+
+  const handleDeleteDocument = (documentId: string) => {
+    if (!workspace) return;
+    const next = deleteWorkspaceDocument(workspace, documentId);
+    setWorkspace(next);
+    if (!next.activeDocumentId) {
+      setWorkspaceView("library");
+    } else if (documentId === workspace.activeDocumentId) {
+      const reopened = next.documents.find((doc) => doc.id === next.activeDocumentId)!;
+      setCVData(documentEditorContent(reopened).cvData);
+      setTailorResult(null);
+      setPreviewData("original");
+    }
+  };
+
+  const handleEditMaster = () => {
+    if (!workspace || !activeDocument) return;
+    // Editing the master profile is done through the same editor form, so we
+    // load the master payload into the editor and mark the workspace pointer.
+    setCVData(JSON.parse(JSON.stringify(workspace.masterProfile.profileData)) as CVData);
+    setEditingMaster(true);
+    setWorkspaceView("editor");
+    setActiveTab("edit");
+  };
+
+  const handleCommitMasterFromEditor = () => {
+    if (!workspace) return;
+    setWorkspace(updateWorkspaceMasterProfile(workspace, cvData));
+    setEditingMaster(false);
+    setWorkspaceView("library");
   };
 
   // Standard web print utility targeting the CV element
@@ -588,25 +675,86 @@ export default function App() {
                 <Sparkles className="w-3.5 h-3.5 text-emerald-500 animate-pulse" />
                 <span>2. Tailor to Job</span>
               </button>
+              <button
+                type="button"
+                onClick={() => setWorkspaceView("library")}
+                className={`flex-1 py-3 px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer ${
+                  workspaceView === "library"
+                    ? "bg-white text-gray-900 shadow-xs"
+                    : "text-gray-500 hover:text-gray-800"
+                }`}
+                id="tab-cv-library"
+              >
+                <Library className="w-3.5 h-3.5" />
+                <span>CV Library</span>
+              </button>
             </div>
 
             {/* Tab Body contents */}
             <div className="p-5">
-              {activeTab === "edit" && (
+              {workspaceView === "library" && (
+                workspace ? (
+                  <CVLibrary
+                    workspace={workspace}
+                    onOpenDocument={handleOpenDocument}
+                    onCreateFromMaster={handleCreateFromMaster}
+                    onDuplicate={handleDuplicateDocument}
+                    onRename={handleRenameDocument}
+                    onDelete={handleDeleteDocument}
+                    onEditMaster={handleEditMaster}
+                  />
+                ) : (
+                  <p className="text-xs text-gray-500">Loading your CV library…</p>
+                )
+              )}
+
+              {workspaceView === "editor" && activeTab === "edit" && (
                 <div className="space-y-4">
+                  {editingMaster && (
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3" id="master-edit-banner">
+                      <div className="flex items-center gap-2 text-xs font-bold text-emerald-900">
+                        <Layers className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <span>Editing your Master Profile (v{workspace?.masterProfile.version ?? 1}). Saving here updates the source; existing CV documents stay untouched.</span>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={handleCommitMasterFromEditor}
+                          className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer transition"
+                          id="master-edit-save"
+                        >
+                          Save Master
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!workspace || !activeDocument) return;
+                            setCVData(JSON.parse(JSON.stringify(activeDocument.cvData)) as CVData);
+                            setEditingMaster(false);
+                          }}
+                          className="px-3 py-1.5 rounded-xl border border-gray-200 text-gray-600 hover:text-gray-900 font-bold cursor-pointer transition"
+                          id="master-edit-cancel"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   <div className="flex justify-between items-center mb-1">
-                    <h3 className="text-sm font-black text-gray-900 uppercase tracking-wider">Manual Profile Editor</h3>
+                    <h3 className="text-sm font-black text-gray-900 uppercase tracking-wider">
+                      {editingMaster ? "Master Profile Editor" : `Manual Profile Editor${activeDocument ? ` — ${activeDocument.title}` : ""}`}
+                    </h3>
                     <p className="text-xs text-gray-400">Fill details or import to autopopulate.</p>
                   </div>
                   <CVForm cvData={cvData} onChange={(newCV) => setCVData(newCV)} />
                 </div>
               )}
 
-              {activeTab === "import" && (
+              {workspaceView === "editor" && activeTab === "import" && (
                 <CVImport onImportSuccess={handleImportSuccess} />
               )}
 
-              {activeTab === "tailor" && (
+              {workspaceView === "editor" && activeTab === "tailor" && (
                 <JobTailor
                   cvData={cvData}
                   onTailoringComplete={handleTailorSuccess}

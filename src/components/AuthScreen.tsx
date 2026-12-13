@@ -47,12 +47,10 @@ export default function AuthScreen({ onClose, initialIsSignUp = false }: AuthScr
 
     try {
       if (isSignUp) {
-        console.log('Attempting sign up with:', email);
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
         });
-        console.log('Sign up response:', { data, error });
         if (error) throw error;
         
         if (data.user && !data.session) {
@@ -63,16 +61,14 @@ export default function AuthScreen({ onClose, initialIsSignUp = false }: AuthScr
           setSuccessMsg("Account created successfully! Welcome.");
         }
       } else {
-        console.log('Attempting sign in with:', email);
         const { data, error } = await supabase.auth.signInWithPassword({
           email,
           password,
         });
-        console.log('Sign in response:', { data, error });
         if (error) throw error;
       }
     } catch (err: any) {
-      console.error("Auth error details:", JSON.stringify(err, null, 2));
+      console.error("Authentication request failed.");
       let friendlyMessage = "Authentication failed. Please try again.";
       if (err.message?.includes("User already registered")) {
         friendlyMessage = "This email is already registered.";
@@ -95,17 +91,15 @@ export default function AuthScreen({ onClose, initialIsSignUp = false }: AuthScr
     setError(null);
     setLoading(true);
     try {
-      console.log('Starting Google OAuth sign in');
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
           redirectTo: window.location.origin,
         }
       });
-      console.log('Google sign in response:', { data, error });
       if (error) throw error;
     } catch (err: any) {
-      console.error("Google auth error details:", JSON.stringify(err, null, 2));
+      console.error("Google authentication request failed.");
       setError(err.message || "Google sign-in failed.");
     } finally {
       setLoading(false);

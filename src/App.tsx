@@ -4,7 +4,7 @@ import { CVData, CVTemplateId, TailoredCVResult, TemplateStyle } from "./types";
 import { initialCV, sampleJobDescription } from "./initialCV";
 import CVForm from "./components/CVForm";
 import CVImport from "./components/CVImport";
-import CVPreview from "./components/CVPreview";
+import CVDocumentPreview from "./components/CVDocumentPreview";
 import JobTailor from "./components/JobTailor";
 import TailoredResult from "./components/TailoredResult";
 import { buildCVPdf, sanitizePdfFilename } from "./utils/cvPdf";
@@ -658,7 +658,7 @@ export default function App() {
 
             {/* Template Selector Pills */}
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-bold text-gray-400">Template Style:</span>
+              <span className="text-xs font-bold text-gray-400">Theme:</span>
               {(["classic", "modern", "tech", "creative"] as TemplateStyle[]).map((style) => (
                 <button
                   key={style}
@@ -678,18 +678,19 @@ export default function App() {
 
             {/* LIVE CANVAS CONTAINER */}
             <div className="relative border border-gray-100 rounded-xl bg-gray-50/50 p-2 md:p-4 max-h-[800px] overflow-y-auto shadow-inner">
-              <CVPreview
+              <CVDocumentPreview
                 cvData={previewData === "tailored" && tailorResult ? tailorResult.tailoredCV : cvData}
                 style={previewStyle}
+                template={pdfTemplate}
               />
             </div>
 
             {/* Quick Export controls */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-gray-500 border-t border-gray-100 pt-4 mt-2">
-              <span className="hidden sm:inline">Tip: Custom templates adapt beautifully to PDF layouts.</span>
+              <span className="hidden sm:inline">Preview mirrors the selected PDF layout and theme.</span>
               <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto justify-end">
                 <label className="flex items-center gap-2 text-gray-600 font-semibold">
-                  <span>PDF layout</span>
+                  <span>Layout</span>
                   <select
                     value={pdfTemplate}
                     onChange={(event) => setPdfTemplate(event.target.value as CVTemplateId)}

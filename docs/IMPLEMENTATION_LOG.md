@@ -38,7 +38,7 @@
 ### Verification
 - GitHub Actions run `49094641203` passed all steps (install, type-check, unit tests and build) at commit `55c35afca3c5e0f3da726bf780c33e1a099625cb`.
 - GitHub Actions run `49094780626` passed all steps (install, type-check, unit tests and build) at commit `86ffaa48d85927aac250b322adeeb7b26195bf64`.
-- Further changes after that commit (workspace data model/helper, API bearer verification and README updates) have triggered another CI run; check its final result before treating the current head as verified.
+- GitHub Actions run `49095443175` passed all steps (install, type-check, unit tests and production build) at commit `cb1e63119b4dfa4bf732f45e19a7c803d657f302`, including the workspace model/helper, API bearer verification, README and proposed SQL migration.
 - No local interactive/browser testing was performed in this pass.
 - CI success is not a substitute for manual CV import, tailoring, autosave and PDF regression checks.
 

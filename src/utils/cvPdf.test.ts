@@ -1,5 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const pdfParser = require("pdf-parse");
+(globalThis as any).DOMMatrix = class DOMMatrix {
+  a = 1; b = 0; c = 0; d = 1; e = 0; f = 0;
+};
 import { initialCV } from "../initialCV";
 import { buildCVPdf, sanitizePdfFilename } from "./cvPdf";
 
@@ -43,6 +50,10 @@ test("Arabic CV content embeds Noto Sans Arabic and uses a Unicode PDF font", as
   assert.ok(source.includes("/FontFile2"), "Arabic export should embed the TrueType font program");
   assert.ok(source.includes("/ToUnicode"), "Arabic export should include a Unicode character map");
   assert.ok(source.includes("/Identity-H"), "Arabic export should use a Unicode CID encoding");
+  const extracted = await pdfParser(Buffer.from(pdf.output("arraybuffer")));
+  const normalizedText = extracted.text.normalize("NFKC");
+  assert.ok(normalizedText.includes("ياسر"), "Arabic names should remain extractable as Unicode text");
+  assert.ok(normalizedText.includes("مدير إنتاج"), "Arabic job titles should remain extractable as Unicode text");
   assert.ok(pdf.getNumberOfPages() >= 1);
 });
 

@@ -1,6 +1,7 @@
 import React, { useState, useRef } from "react";
 import { Upload, FileText, AlertCircle, Loader2 } from "lucide-react";
 import { CVData } from "../types";
+import { parseCVData } from "../utils/cvValidation";
 
 interface CVImportProps {
   onImportSuccess: (data: CVData) => void;
@@ -54,7 +55,7 @@ export default function CVImport({ onImportSuccess }: CVImportProps) {
         throw new Error(errData.error || "Failed to parse CV. Please try again.");
       }
 
-      const parsedCV: CVData = await response.json();
+      const parsedCV = parseCVData(await response.json());
       onImportSuccess(parsedCV);
     } catch (err: any) {
       console.error(err);
@@ -71,14 +72,11 @@ export default function CVImport({ onImportSuccess }: CVImportProps) {
       const reader = new FileReader();
       reader.onload = (e) => {
         try {
-          const json = JSON.parse(e.target?.result as string);
-          if (json.personalInfo) {
-            onImportSuccess(json as CVData);
-          } else {
-            setError("Invalid JSON format. Expected structured CV fields.");
-          }
+          const json: unknown = JSON.parse(e.target?.result as string);
+          onImportSuccess(parseCVData(json));
+          setError(null);
         } catch (err) {
-          setError("Failed to parse JSON file.");
+          setError(err instanceof Error ? err.message : "Failed to parse JSON file.");
         }
       };
       reader.readAsText(file);

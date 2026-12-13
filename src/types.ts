@@ -96,3 +96,9 @@ export interface CVDocument {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface CVWorkspace {
+  masterProfile: MasterCareerProfile;
+  documents: CVDocument[];
+  activeDocumentId: string | null;
+}

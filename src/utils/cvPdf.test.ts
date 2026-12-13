@@ -4,14 +4,18 @@ import { initialCV } from "../initialCV";
 import { buildCVPdf, sanitizePdfFilename } from "./cvPdf";
 
 test("buildCVPdf creates a PDF with selectable text objects and A4 page geometry", () => {
-  const pdf = buildCVPdf(initialCV, "modern");
+  const pdf = buildCVPdf(initialCV, "modern", "ats-professional");
+  const executivePdf = buildCVPdf(initialCV, "modern", "executive");
   const output = pdf.output("arraybuffer");
+  const executiveOutput = executivePdf.output("arraybuffer");
   const source = new TextDecoder().decode(output);
 
   assert.ok(output.byteLength > 1000, "PDF output should contain document content");
   assert.ok(source.startsWith("%PDF-"), "output should have a PDF signature");
   assert.ok(source.includes("/Type /Page"), "output should contain at least one page");
   assert.ok(source.includes("/Type /Font"), "output should use PDF font resources");
+  assert.ok(executiveOutput.byteLength > 1000, "Executive layout should produce a populated PDF");
+  assert.equal(executivePdf.getNumberOfPages(), 1, "sample CV should fit on one Executive page");
 });
 
 test("buildCVPdf paginates long CV content across multiple A4 pages", () => {
@@ -31,8 +35,10 @@ test("buildCVPdf paginates long CV content across multiple A4 pages", () => {
     })),
   };
 
-  const pdf = buildCVPdf(longCV, "classic");
-  assert.ok(pdf.getNumberOfPages() > 1, "long CVs should flow onto additional pages");
+  const atsPdf = buildCVPdf(longCV, "classic", "ats-professional");
+  const executivePdf = buildCVPdf(longCV, "classic", "executive");
+  assert.ok(atsPdf.getNumberOfPages() > 1, "long ATS CVs should flow onto additional pages");
+  assert.ok(executivePdf.getNumberOfPages() > 1, "long Executive CVs should flow onto additional pages");
 });
 
 test("sanitizePdfFilename removes unsafe filename characters", () => {

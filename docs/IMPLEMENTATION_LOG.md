@@ -87,3 +87,16 @@
 - Aligned visible content details with the PDF renderer, including current-role dates displayed as “Present”, education, skills, projects, certifications and languages.
 - The existing legacy CVPreview component is retained in the repository but is no longer used by the main workspace preview.
 - Verification still required: CI type-check/build and manual visual comparison of both layouts against generated PDFs at desktop and mobile widths. This is a structural preview alignment, not a pixel-identical PDF renderer; browser pagination and exact line wrapping can differ from jsPDF.
+
+### 2026-12-13 — Professional PDF export milestone: Unicode, Arabic and pagination
+
+- Bundled the Google Fonts **Noto Sans Arabic** variable TrueType font under the SIL Open Font License 1.1; retained the upstream license text in `src/assets/OFL-NotoSansArabic.txt`.
+- The font module is dynamically imported only when the CV contains Arabic-script characters, keeping Latin-only PDF generation on the smaller built-in Helvetica path.
+- PDF generation is now asynchronous so the font can be registered before rendering.
+- Arabic CV text uses the embedded Unicode font, jsPDF Arabic contextual shaping and RTL direction handling. Arabic names, summaries, role titles, metadata, bullet descriptions, skills, projects, certifications and languages are rendered through the RTL-aware text path.
+- Unicode-safe filename sanitization now preserves Arabic and other Unicode letters/numbers.
+- Long paragraphs are split across pages in bounded line chunks instead of being emitted as one oversized text block past the page footer.
+- Added automated coverage for embedded TrueType font resources, ToUnicode maps, Identity-H encoding, Arabic CV input, Unicode filenames and very long paragraph pagination.
+- Updated the live HTML preview to use automatic per-element text direction for mixed Arabic/English content.
+- Updated README capability and limitation statements to reflect the selectable-text PDF engine and its current verification scope.
+- Verification: GitHub Actions run #38 initially exposed newline-wrapped base64 in the font module; the font asset was normalized and re-committed. Final CI status for the latest branch head is pending. Automated checks do not replace manual visual inspection of Arabic glyph shaping, mixed-direction lines, and multi-page PDF output across desktop/mobile browsers.

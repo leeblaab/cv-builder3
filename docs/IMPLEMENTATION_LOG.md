@@ -200,3 +200,15 @@ Owner direction for this session: set Supabase aside and implement everything po
 **Verification:** `npm test` -> 43 tests, 43 pass, 0 fail (5 new `usageLimits` tests: limit ordering, strict quota boundary, UTC month key, corrupt-value tolerance, per-month isolation; test file added to the npm test script). `npm run build` succeeded. Browser smoke (guest): seeded `2026-12` count 5 -> header shows "Sandbox Guest Mode 5 / 5" and PDF download shows the "Registration Required" modal; seeded 2 -> badge "2 / 5". Test localStorage cleared afterwards.
 
 **Limitation:** The guest counter is per-browser localStorage (like the workspace store) and is bypassable by clearing storage — acceptable for a pre-auth sandbox; real enforcement lands with the Supabase phase.
+
+### December 13, 2026 - Document Archive / Restore (strategy item: "Add archive/restore")
+
+**Change:** CV documents are now soft-archivable instead of delete-or-keep only.
+- `CVDocument` gained optional `archivedAt: string | null` (types + storage parser; stored payloads keep live docs byte-minimal — `archivedAt` is only present when set; parse ignores an active pointer that references an archived doc and re-picks the first live document).
+- `archiveWorkspaceDocument` stamps `archivedAt`, clears `activeDocumentId` when the active doc is archived; `restoreWorkspaceDocument` clears the stamp without bumping `version`. Both are idempotent no-ops for already-correct state and throw for unknown ids.
+- CVLibrary splits the grid into active cards and a collapsible "Archived (n)" section with Archive/Restore buttons; archived cards keep Rename/Delete but not Open/Duplicate.
+- App handlers `handleArchiveDocument` (switches to library view if nothing active) and `handleRestoreDocument` wired through `CVLibrary` props.
+
+**Verification:** `npm test` -> 45 tests, 45 pass, 0 fail (2 new archive/restore unit tests, incl. active-pointer clearing and version-stable restore). `npm run build` succeeded. Browser smoke (guest): creating "To Archive Doc" then clicking its Archive button moved it to the "Archived" section (`activeDocumentId` -> null, `archivedAt` set in localStorage); toggling the section and clicking Restore returned it to the main grid with the flag cleared and section hidden. Test localStorage cleared afterwards.
+
+**Note:** `DEVELOPMENT_STRATEGY.md` checklist item "archive/restore" now implemented (section-level visibility/order remains future work).

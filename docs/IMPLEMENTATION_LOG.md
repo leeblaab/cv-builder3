@@ -102,3 +102,12 @@
 - Updated README capability and limitation statements to reflect the selectable-text PDF engine and its current verification scope.
 - Verification: GitHub Actions run #55 passed dependency installation, TypeScript type-check, all unit tests and production build. The Arabic regression test verifies embedded font resources, Unicode mappings, Arabic-script glyph data, PDF text parsing, PNG rasterization and cleanup. Pagination tests cover multi-page CVs and exceptionally long paragraphs.
 - Visual limitation: automated PNG rasterization confirms the PDF can be rendered, but no human visual review of the generated Arabic pages has been performed. RTL text extraction order and mixed-direction presentation can vary by PDF reader; manual review in Acrobat/Chrome and with real bilingual CVs remains a release acceptance item. Automated checks do not replace manual visual inspection of Arabic glyph shaping, mixed-direction lines, and multi-page PDF output across desktop/mobile browsers.
+
+### 2026-12-13 — Serialized autosave reliability foundation
+
+- Added a small asynchronous task queue for Supabase CV writes. Writes execute in submission order, so a slower older save cannot complete after a newer save and overwrite it.
+- Kept the existing 1.5-second debounce and legacy `users.cv_data` / `users.tailor_result` storage contract unchanged; no live schema or user data migration was attempted.
+- Save status is now revision-aware: completion or failure from an older queued save cannot replace the visible status of a newer edit.
+- Added unit tests for ordered execution and queue recovery after a failed write, and included them in the standard test command.
+- This addresses out-of-order client writes but is not full multi-device optimistic concurrency control. That requires a verified version column/RPC or equivalent server-side compare-and-swap after the live Supabase schema is reviewed.
+- The auth bootstrap still contains duplicated initial-session/profile hydration paths and remains a separate Phase 1 task.

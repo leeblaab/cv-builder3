@@ -111,3 +111,13 @@
 - Added unit tests for ordered execution and queue recovery after a failed write, and included them in the standard test command.
 - This addresses out-of-order client writes but is not full multi-device optimistic concurrency control. That requires a verified version column/RPC or equivalent server-side compare-and-swap after the live Supabase schema is reviewed.
 - The auth bootstrap still contains duplicated initial-session/profile hydration paths and remains a separate Phase 1 task.
+
+### 2026-12-13 — Master Profile and CV Library domain foundation
+
+- Added the `CVWorkspace` aggregate type with a Master Career Profile, independent CV documents and an active-document pointer.
+- Added pure workspace operations to create a workspace from legacy CV data, create a new CV from a master snapshot, duplicate, rename, update, switch and delete documents, and update the master profile.
+- Document updates deep-copy their CV payload and increment document versions; master-profile updates intentionally do not rewrite existing CV documents. New documents record the source profile version used to create them.
+- Added tests for independent data ownership, duplicate isolation, rename validation, active-document selection, deletion and master/document separation.
+- Updated the standard test command to include the new workspace test suite.
+- This is a tested domain/data foundation only. It is not connected to the React editor, browser storage or Supabase; the current app still reads/writes the legacy `users` row. No SQL was applied and no user data was migrated.
+- Next work: implement the CV Library/Master Profile UI, then complete Supabase schema/RLS review, staging migration, legacy backfill, compatibility period, document-aware editor integration and server-side version conflict handling.

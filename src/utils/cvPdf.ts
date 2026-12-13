@@ -1,5 +1,5 @@
 import { jsPDF } from "jspdf";
-import { CVData, TemplateStyle } from "../types";
+import { CVData, CVTemplateId, TemplateStyle } from "../types";
 
 const PAGE_WIDTH = 210;
 const PAGE_HEIGHT = 297;
@@ -35,7 +35,7 @@ export function sanitizePdfFilename(name: string, suffix = "_CV"): string {
  * Creates a selectable-text A4 CV PDF. Layout is intentionally single-column:
  * this is the most robust baseline for ATS parsing and predictable pagination.
  */
-export function buildCVPdf(data: CVData, style: TemplateStyle = "modern"): jsPDF {
+export function buildCVPdf(data: CVData, style: TemplateStyle = "modern", template: CVTemplateId = "ats-professional"): jsPDF {
   const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
   const palette = PALETTES[style] ?? PALETTES.modern;
   let y = TOP;
@@ -59,7 +59,7 @@ export function buildCVPdf(data: CVData, style: TemplateStyle = "modern"): jsPDF
   const writeParagraph = (value: string, options: { size?: number; bold?: boolean; color?: [number, number, number]; indent?: number; gap?: number } = {}) => {
     const text = cleanText(value);
     if (!text) return;
-    const size = options.size ?? 9.5;
+    const size = options.size ?? (template === "executive" ? 9.8 : 9.5);
     const indent = options.indent ?? 0;
     const lines = wrapped(text, size, CONTENT_WIDTH - indent);
     const lineHeight = size * 0.42;
@@ -72,17 +72,17 @@ export function buildCVPdf(data: CVData, style: TemplateStyle = "modern"): jsPDF
   };
 
   const sectionHeading = (heading: string) => {
-    ensureSpace(13);
-    y += 3;
+    ensureSpace(template === "executive" ? 15 : 13);
+    y += template === "executive" ? 4 : 3;
     pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(10);
+    pdf.setFontSize(template === "executive" ? 11 : 10);
     pdf.setTextColor(...palette.accent);
     pdf.text(heading.toUpperCase(), MARGIN_X, y);
-    y += 2;
+    y += template === "executive" ? 2.5 : 2;
     pdf.setDrawColor(...palette.rule);
-    pdf.setLineWidth(0.25);
+    pdf.setLineWidth(template === "executive" ? 0.45 : 0.25);
     pdf.line(MARGIN_X, y, PAGE_WIDTH - MARGIN_X, y);
-    y += 5;
+    y += template === "executive" ? 5.5 : 5;
   };
 
   const entryHeading = (left: string, right = "") => {
@@ -91,7 +91,7 @@ export function buildCVPdf(data: CVData, style: TemplateStyle = "modern"): jsPDF
     const lines = wrapped(left, 9.5, maxLeft);
     ensureSpace(Math.max(5, lines.length * 4.2) + 1);
     pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(9.5);
+    pdf.setFontSize(template === "executive" ? 10 : 9.5);
     pdf.setTextColor(...palette.text);
     pdf.text(lines, MARGIN_X, y);
     if (right) {
@@ -100,7 +100,7 @@ export function buildCVPdf(data: CVData, style: TemplateStyle = "modern"): jsPDF
       pdf.setTextColor(...palette.muted);
       pdf.text(right, PAGE_WIDTH - MARGIN_X, y, { align: "right" });
     }
-    y += Math.max(4.2, lines.length * 4.2);
+    y += Math.max(template === "executive" ? 4.5 : 4.2, lines.length * (template === "executive" ? 4.5 : 4.2));
   };
 
   const entryMeta = (value: string) => {
@@ -108,23 +108,41 @@ export function buildCVPdf(data: CVData, style: TemplateStyle = "modern"): jsPDF
     writeParagraph(value, { size: 8.5, color: palette.muted, gap: 0.8 });
   };
 
-  // Name and contact header
+  // ATS uses a conventional left-aligned masthead; Executive uses a centered accent masthead.
   const name = cleanText(data.personalInfo?.fullName) || "Your Name";
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(22);
-  pdf.setTextColor(...palette.text);
-  const nameLines = wrapped(name, 22, CONTENT_WIDTH);
-  pdf.text(nameLines, MARGIN_X, y + 7);
-  y += nameLines.length * 9 + 1;
-
   const contacts = [
     data.personalInfo?.email,
     data.personalInfo?.phone,
     data.personalInfo?.location,
     data.personalInfo?.website,
   ].map(cleanText).filter(Boolean);
-  if (contacts.length) {
-    writeParagraph(contacts.join("  |  "), { size: 8.5, color: palette.muted, gap: 2 });
+
+  if (template === "executive") {
+    pdf.setFillColor(...palette.accent);
+    pdf.rect(0, 0, PAGE_WIDTH, 42, "F");
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(23);
+    pdf.setTextColor(255, 255, 255);
+    const nameLines = wrapped(name, 23, CONTENT_WIDTH);
+    pdf.text(nameLines, PAGE_WIDTH / 2, 17, { align: "center" });
+    if (contacts.length) {
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(8);
+      pdf.setTextColor(245, 248, 248);
+      const contactLines = pdf.splitTextToSize(contacts.join("  |  "), CONTENT_WIDTH);
+      pdf.text(contactLines, PAGE_WIDTH / 2, 27, { align: "center", lineHeightFactor: 1.25 });
+    }
+    y = 51;
+  } else {
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(22);
+    pdf.setTextColor(...palette.text);
+    const nameLines = wrapped(name, 22, CONTENT_WIDTH);
+    pdf.text(nameLines, MARGIN_X, y + 7);
+    y += nameLines.length * 9 + 1;
+    if (contacts.length) {
+      writeParagraph(contacts.join("  |  "), { size: 8.5, color: palette.muted, gap: 2 });
+    }
   }
 
   if (cleanText(data.personalInfo?.summary)) {

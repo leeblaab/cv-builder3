@@ -6,8 +6,20 @@ function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function asString(value: unknown): string {
-  return typeof value === "string" ? value : "";
+function asString(value: unknown, fieldName: string): string {
+  if (value === undefined || value === null) return "";
+  if (typeof value !== "string") {
+    throw new Error(`Invalid CV data: ${fieldName} must be text.`);
+  }
+  return value;
+}
+
+function asBoolean(value: unknown, fieldName: string): boolean {
+  if (value === undefined || value === null) return false;
+  if (typeof value !== "boolean") {
+    throw new Error(`Invalid CV data: ${fieldName} must be true or false.`);
+  }
+  return value;
 }
 
 function asStringArray(value: unknown, fieldName: string): string[] {
@@ -56,60 +68,60 @@ export function parseCVData(value: unknown): CVData {
   const experience: Experience[] = experienceInput.map((item, index) => {
     if (!isRecord(item)) throw new Error(`Invalid work experience entry at position ${index + 1}.`);
     return {
-      id: asString(item.id) || createEntryId("experience", index),
-      company: asString(item.company),
-      position: asString(item.position),
-      location: asString(item.location),
-      startDate: asString(item.startDate),
-      endDate: asString(item.endDate),
-      current: item.current === true,
-      description: asString(item.description),
+      id: asString(item.id, "experience ID") || createEntryId("experience", index),
+      company: asString(item.company, "company"),
+      position: asString(item.position, "position"),
+      location: asString(item.location, "experience location"),
+      startDate: asString(item.startDate, "experience start date"),
+      endDate: asString(item.endDate, "experience end date"),
+      current: asBoolean(item.current, "experience current flag"),
+      description: asString(item.description, "experience description"),
     };
   });
 
   const education: Education[] = educationInput.map((item, index) => {
     if (!isRecord(item)) throw new Error(`Invalid education entry at position ${index + 1}.`);
     return {
-      id: asString(item.id) || createEntryId("education", index),
-      institution: asString(item.institution),
-      degree: asString(item.degree),
-      fieldOfStudy: asString(item.fieldOfStudy),
-      location: asString(item.location),
-      startDate: asString(item.startDate),
-      endDate: asString(item.endDate),
-      current: item.current === true,
-      description: asString(item.description),
+      id: asString(item.id, "education ID") || createEntryId("education", index),
+      institution: asString(item.institution, "institution"),
+      degree: asString(item.degree, "degree"),
+      fieldOfStudy: asString(item.fieldOfStudy, "field of study"),
+      location: asString(item.location, "education location"),
+      startDate: asString(item.startDate, "education start date"),
+      endDate: asString(item.endDate, "education end date"),
+      current: asBoolean(item.current, "education current flag"),
+      description: asString(item.description, "education description"),
     };
   });
 
   const projects: Project[] = projectsInput.map((item, index) => {
     if (!isRecord(item)) throw new Error(`Invalid project entry at position ${index + 1}.`);
     return {
-      id: asString(item.id) || createEntryId("project", index),
-      name: asString(item.name),
-      description: asString(item.description),
+      id: asString(item.id, "project ID") || createEntryId("project", index),
+      name: asString(item.name, "project name"),
+      description: asString(item.description, "project description"),
       technologies: asStringArray(item.technologies, "project technologies"),
-      link: asString(item.link),
+      link: asString(item.link, "project link"),
     };
   });
 
   const skills: SkillCategory[] = skillsInput.map((item, index) => {
     if (!isRecord(item)) throw new Error(`Invalid skill category at position ${index + 1}.`);
     return {
-      id: asString(item.id) || createEntryId("skills", index),
-      name: asString(item.name),
+      id: asString(item.id, "skill category ID") || createEntryId("skills", index),
+      name: asString(item.name, "skill category name"),
       skills: asStringArray(item.skills, "skills"),
     };
   });
 
   return {
     personalInfo: {
-      fullName: asString(personal.fullName),
-      email: asString(personal.email),
-      phone: asString(personal.phone),
-      location: asString(personal.location),
-      website: asString(personal.website),
-      summary: asString(personal.summary),
+      fullName: asString(personal.fullName, "full name"),
+      email: asString(personal.email, "email"),
+      phone: asString(personal.phone, "phone"),
+      location: asString(personal.location, "location"),
+      website: asString(personal.website, "website"),
+      summary: asString(personal.summary, "professional summary"),
     },
     experience,
     education,

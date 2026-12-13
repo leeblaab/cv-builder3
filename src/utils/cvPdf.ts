@@ -182,33 +182,35 @@ export async function buildCVPdf(
   ].map(cleanText).filter(Boolean);
 
   if (template === "executive") {
+    const nameLines = wrapped(name, 23, CONTENT_WIDTH);
+    const contactText = contacts.join("  |  ");
+    const contactLines = contactText ? pdf.splitTextToSize(contactText, CONTENT_WIDTH) as string[] : [];
+    const headerHeight = Math.max(42, 17 + nameLines.length * 9 + (contactLines.length ? 4 + contactLines.length * 4 : 0) + 5);
     pdf.setFillColor(...palette.accent);
-    pdf.rect(0, 0, PAGE_WIDTH, 42, "F");
+    pdf.rect(0, 0, PAGE_WIDTH, headerHeight, "F");
     pdf.setFont(fontFamily, "bold");
     pdf.setFontSize(23);
     pdf.setTextColor(255, 255, 255);
-    const nameLines = wrapped(name, 23, CONTENT_WIDTH);
     const nameRtl = containsArabic(name);
     pdf.text(nameLines, PAGE_WIDTH / 2, 17, {
       align: "center", isInputVisual: false, isInputRtl: nameRtl, isOutputVisual: nameRtl, isOutputRtl: nameRtl,
     });
-    if (contacts.length) {
-      const contactText = contacts.join("  |  ");
+    if (contactLines.length) {
       pdf.setFont(fontFamily, "normal");
       pdf.setFontSize(8);
       pdf.setTextColor(245, 248, 248);
-      const contactLines = pdf.splitTextToSize(contactText, CONTENT_WIDTH);
       const contactsRtl = containsArabic(contactText);
-      pdf.text(contactLines, PAGE_WIDTH / 2, 27, {
+      pdf.text(contactLines, PAGE_WIDTH / 2, 17 + nameLines.length * 9 + 4, {
         align: "center", lineHeightFactor: 1.25,
         isInputVisual: false, isInputRtl: contactsRtl, isOutputVisual: contactsRtl, isOutputRtl: contactsRtl,
       });
     }
+    y = headerHeight + 9;
   } else {
+    const nameLines = wrapped(name, 22, CONTENT_WIDTH);
     pdf.setFont(fontFamily, "bold");
     pdf.setFontSize(22);
     pdf.setTextColor(...palette.text);
-    const nameLines = wrapped(name, 22, CONTENT_WIDTH);
     const nameRtl = containsArabic(name);
     pdf.text(nameLines, nameRtl ? PAGE_WIDTH - MARGIN_X : MARGIN_X, y + 7, {
       align: nameRtl ? "right" : "left",

@@ -116,13 +116,15 @@ export async function buildCVPdf(
       pdf.setFont(fontFamily, options.bold ? "bold" : "normal");
       pdf.setFontSize(size);
       pdf.setTextColor(...(options.color ?? palette.text));
-      pdf.setR2L(rtl);
       const x = rtl ? PAGE_WIDTH - MARGIN_X : MARGIN_X + indent;
       pdf.text(chunk, x, y, {
         align: rtl ? "right" : "left",
         lineHeightFactor: 1.25,
+        isInputVisual: false,
+        isInputRtl: rtl,
+        isOutputVisual: rtl,
+        isOutputRtl: rtl,
       });
-      pdf.setR2L(false);
       y += chunk.length * lineHeight;
       lineIndex += chunk.length;
       if (lineIndex < lines.length) addPage();
@@ -133,7 +135,6 @@ export async function buildCVPdf(
   const sectionHeading = (heading: string) => {
     ensureSpace(template === "executive" ? 15 : 13);
     y += template === "executive" ? 4 : 3;
-    pdf.setR2L(false);
     pdf.setFont(fontFamily, "bold");
     pdf.setFontSize(template === "executive" ? 11 : 10);
     pdf.setTextColor(...palette.accent);
@@ -155,7 +156,6 @@ export async function buildCVPdf(
     const maxLeft = CONTENT_WIDTH - (right ? rightWidth + 5 : 0);
     const lines = wrapped(left, 9.5, maxLeft);
     ensureSpace(Math.max(5, lines.length * 4.2) + 1);
-    pdf.setR2L(false);
     pdf.setFont(fontFamily, "bold");
     pdf.setFontSize(template === "executive" ? 10 : 9.5);
     pdf.setTextColor(...palette.text);
@@ -188,29 +188,32 @@ export async function buildCVPdf(
     pdf.setFontSize(23);
     pdf.setTextColor(255, 255, 255);
     const nameLines = wrapped(name, 23, CONTENT_WIDTH);
-    pdf.setR2L(containsArabic(name));
-    pdf.text(nameLines, PAGE_WIDTH / 2, 17, { align: "center" });
-    pdf.setR2L(false);
+    const nameRtl = containsArabic(name);
+    pdf.text(nameLines, PAGE_WIDTH / 2, 17, {
+      align: "center", isInputVisual: false, isInputRtl: nameRtl, isOutputVisual: nameRtl, isOutputRtl: nameRtl,
+    });
     if (contacts.length) {
       const contactText = contacts.join("  |  ");
       pdf.setFont(fontFamily, "normal");
       pdf.setFontSize(8);
       pdf.setTextColor(245, 248, 248);
       const contactLines = pdf.splitTextToSize(contactText, CONTENT_WIDTH);
-      pdf.setR2L(containsArabic(contactText));
-      pdf.text(contactLines, PAGE_WIDTH / 2, 27, { align: "center", lineHeightFactor: 1.25 });
-      pdf.setR2L(false);
+      const contactsRtl = containsArabic(contactText);
+      pdf.text(contactLines, PAGE_WIDTH / 2, 27, {
+        align: "center", lineHeightFactor: 1.25,
+        isInputVisual: false, isInputRtl: contactsRtl, isOutputVisual: contactsRtl, isOutputRtl: contactsRtl,
+      });
     }
   } else {
     pdf.setFont(fontFamily, "bold");
     pdf.setFontSize(22);
     pdf.setTextColor(...palette.text);
     const nameLines = wrapped(name, 22, CONTENT_WIDTH);
-    pdf.setR2L(containsArabic(name));
-    pdf.text(nameLines, containsArabic(name) ? PAGE_WIDTH - MARGIN_X : MARGIN_X, y + 7, {
-      align: containsArabic(name) ? "right" : "left",
+    const nameRtl = containsArabic(name);
+    pdf.text(nameLines, nameRtl ? PAGE_WIDTH - MARGIN_X : MARGIN_X, y + 7, {
+      align: nameRtl ? "right" : "left",
+      isInputVisual: false, isInputRtl: nameRtl, isOutputVisual: nameRtl, isOutputRtl: nameRtl,
     });
-    pdf.setR2L(false);
     y += nameLines.length * 9 + 1;
     if (contacts.length) {
       writeParagraph(contacts.join("  |  "), { size: 8.5, color: palette.muted, gap: 2 });
@@ -274,7 +277,6 @@ export async function buildCVPdf(
 
   for (let index = 1; index <= page; index += 1) {
     pdf.setPage(index);
-    pdf.setR2L(false);
     pdf.setFont(fontFamily, "normal");
     pdf.setFontSize(7.5);
     pdf.setTextColor(...palette.muted);

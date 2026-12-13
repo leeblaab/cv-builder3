@@ -109,3 +109,7 @@ Firebase configuration and Firestore rules remain in the repository pending a co
 ## License
 
 MIT
+
+## Workspace architecture status
+
+The repository now contains a tested, in-memory Master Career Profile/CV Workspace domain layer for independent document lifecycle operations. The React application is not yet wired to this layer and continues using the legacy single-CV `users.cv_data` / `users.tailor_result` storage contract. Supabase schema migration and legacy-data backfill remain blocked pending live schema, grants, RLS, migration-history and backup review. See [the implementation log](docs/IMPLEMENTATION_LOG.md) and [Supabase migration prerequisites](supabase/migrations/README.md).

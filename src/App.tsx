@@ -249,17 +249,13 @@ export default function App() {
     setActiveTab("edit");
   };
 
-  const handleCreateFromMaster = () => {
+  const handleCreateFromMaster = (title: string, targetRole: string) => {
     if (!workspace) return;
-    const rawTitle = window.prompt("Title for the new CV document:", "New CV");
-    if (rawTitle === null) return;
-    const rawRole = window.prompt("Target role (optional):", "");
-    if (rawRole === null) return;
     try {
       const committed = commitActiveDocument(workspace, cvData, previewData === "tailored" ? tailorResult : null);
       const next = createWorkspaceDocument(committed, {
-        title: rawTitle,
-        targetRole: rawRole,
+        title,
+        targetRole,
         templateId: pdfTemplate,
       });
       setWorkspace(next);

@@ -5,7 +5,7 @@ import { CVDocument, CVWorkspace } from "../types";
 interface CVLibraryProps {
   workspace: CVWorkspace;
   onOpenDocument: (documentId: string) => void;
-  onCreateFromMaster: () => void;
+  onCreateFromMaster: (title: string, targetRole: string) => void;
   onDuplicate: (documentId: string) => void;
   onRename: (documentId: string, title: string) => void;
   onDelete: (documentId: string) => void;
@@ -31,6 +31,9 @@ export default function CVLibrary({
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const [draftTitle, setDraftTitle] = React.useState("");
   const [renameError, setRenameError] = React.useState<string | null>(null);
+  const [showCreateForm, setShowCreateForm] = React.useState(false);
+  const [createForm, setCreateForm] = React.useState({ title: "", targetRole: "" });
+  const [createError, setCreateError] = React.useState<string | null>(null);
 
   const master = workspace.masterProfile;
   const experienceCount = master.profileData.experience.length;
@@ -48,6 +51,21 @@ export default function CVLibrary({
       setEditingId(null);
     } catch (error) {
       setRenameError(error instanceof Error ? error.message : "Rename failed.");
+    }
+  };
+
+  const submitCreate = () => {
+    if (!createForm.title.trim()) {
+      setCreateError("A title is required.");
+      return;
+    }
+    try {
+      onCreateFromMaster(createForm.title, createForm.targetRole);
+      setShowCreateForm(false);
+      setCreateForm({ title: "", targetRole: "" });
+      setCreateError(null);
+    } catch (error) {
+      setCreateError(error instanceof Error ? error.message : "Could not create the document.");
     }
   };
 
@@ -81,7 +99,7 @@ export default function CVLibrary({
           </button>
           <button
             type="button"
-            onClick={onCreateFromMaster}
+            onClick={() => setShowCreateForm((open) => !open)}
             className="px-3.5 py-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl transition cursor-pointer shadow-xs"
             id="library-create-from-master-btn"
           >
@@ -89,6 +107,68 @@ export default function CVLibrary({
           </button>
         </div>
       </div>
+
+      {/* Inline create-from-master form (replaces window.prompt) */}
+      {showCreateForm && (
+        <div className="rounded-2xl border border-emerald-200 bg-white p-4 space-y-3" id="library-create-form">
+          <div className="grid sm:grid-cols-2 gap-3">
+            <label className="block">
+              <span className="text-[10px] font-extrabold uppercase tracking-widest text-gray-500">CV title</span>
+              <input
+                value={createForm.title}
+                onChange={(event) => setCreateForm((form) => ({ ...form, title: event.target.value }))}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") submitCreate();
+                  if (event.key === "Escape") setShowCreateForm(false);
+                }}
+                autoFocus
+                maxLength={120}
+                placeholder="e.g. Company A — Backend Role"
+                className="mt-1 w-full rounded-lg border border-gray-200 px-2.5 py-1.5 text-sm font-bold text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                aria-label="New CV title"
+                id="library-create-title-input"
+              />
+            </label>
+            <label className="block">
+              <span className="text-[10px] font-extrabold uppercase tracking-widest text-gray-500">Target role (optional)</span>
+              <input
+                value={createForm.targetRole}
+                onChange={(event) => setCreateForm((form) => ({ ...form, targetRole: event.target.value }))}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") submitCreate();
+                  if (event.key === "Escape") setShowCreateForm(false);
+                }}
+                maxLength={120}
+                placeholder="e.g. Senior Electrical Engineer"
+                className="mt-1 w-full rounded-lg border border-gray-200 px-2.5 py-1.5 text-sm font-bold text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                aria-label="New CV target role"
+                id="library-create-role-input"
+              />
+            </label>
+          </div>
+          {createError && <p className="text-[11px] text-rose-600 font-semibold">{createError}</p>}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={submitCreate}
+              className="px-3.5 py-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl transition cursor-pointer"
+              id="library-create-submit-btn"
+            >
+              Create CV
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowCreateForm(false);
+                setCreateError(null);
+              }}
+              className="text-[11px] font-semibold text-gray-400 hover:text-gray-600 cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Document grid */}
       {workspace.documents.length === 0 ? (

@@ -9,7 +9,7 @@
     "start": "node dist/server.cjs",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/utils/cvValidation.test.ts src/utils/cvWorkspaceMigration.test.ts"
+    "test": "tsx --test src/utils/cvValidation.test.ts src/utils/cvWorkspaceMigration.test.ts src/utils/cvPdf.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

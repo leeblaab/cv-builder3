@@ -138,8 +138,8 @@ export default function CVPreview({ cvData, style }: CVPreviewProps) {
             <section id="cv-preview-experience">
               <h3 className={classes.sectionTitle}>Professional Experience</h3>
               <div className="space-y-6">
-                {experience.map((exp) => (
-                  <div key={exp.id || Math.random().toString()} className="space-y-1">
+                {experience.map((exp, index) => (
+                  <div key={exp.id || `experience-${index}`} className="space-y-1">
                     <div className="flex flex-col sm:flex-row sm:justify-between sm:items-baseline gap-1">
                       <span className={`font-bold text-sm ${isDark ? "text-slate-200" : "text-gray-900"}`}>
                         {exp.position}
@@ -166,8 +166,8 @@ export default function CVPreview({ cvData, style }: CVPreviewProps) {
             <section id="cv-preview-education">
               <h3 className={classes.sectionTitle}>Education</h3>
               <div className="space-y-4">
-                {education.map((edu) => (
-                  <div key={edu.id || Math.random().toString()} className="space-y-1">
+                {education.map((edu, index) => (
+                  <div key={edu.id || `education-${index}`} className="space-y-1">
                     <div className="flex justify-between items-baseline gap-1">
                       <span className={`font-bold text-sm ${isDark ? "text-slate-200" : "text-gray-900"}`}>
                         {edu.degree} {edu.fieldOfStudy ? `in ${edu.fieldOfStudy}` : ""}
@@ -199,8 +199,8 @@ export default function CVPreview({ cvData, style }: CVPreviewProps) {
             <section id="cv-preview-skills">
               <h3 className={classes.sectionTitle}>Key Skills</h3>
               <div className="space-y-4">
-                {skills.map((cat) => (
-                  <div key={cat.id || Math.random().toString()} className="space-y-1.5">
+                {skills.map((cat, index) => (
+                  <div key={cat.id || `skills-${index}`} className="space-y-1.5">
                     <span className={`text-xs font-extrabold uppercase tracking-wider ${isDark ? "text-slate-300" : "text-gray-500"}`}>
                       {cat.name}
                     </span>
@@ -222,8 +222,8 @@ export default function CVPreview({ cvData, style }: CVPreviewProps) {
             <section id="cv-preview-projects">
               <h3 className={classes.sectionTitle}>Personal Projects</h3>
               <div className="space-y-4">
-                {projects.map((proj) => (
-                  <div key={proj.id || Math.random().toString()} className="space-y-1">
+                {projects.map((proj, index) => (
+                  <div key={proj.id || `project-${index}`} className="space-y-1">
                     <div className="flex justify-between items-baseline gap-1">
                       <span className={`font-bold text-sm ${isDark ? "text-slate-200" : "text-gray-900"}`}>
                         {proj.name}

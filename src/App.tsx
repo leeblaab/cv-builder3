@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Sparkles, FileText, UploadCloud, Edit3, Settings2, Printer, Check, Copy, Download, RefreshCw, Layers, Loader2, LogOut, Cloud, CloudOff, Lock, Info } from "lucide-react";
 import { CVData, CVTemplateId, TailoredCVResult, TemplateStyle } from "./types";
 import { initialCV, sampleJobDescription } from "./initialCV";
@@ -13,6 +13,7 @@ import { supabase } from "./supabase";
 import AuthScreen from "./components/AuthScreen";
 import LandingPage from "./components/LandingPage";
 import BillingModal from "./components/BillingModal";
+import { createSerialTaskQueue } from "./utils/serialTaskQueue";
 
 export default function App() {
   const [cvData, setCVData] = useState<CVData>(initialCV);
@@ -27,6 +28,8 @@ export default function App() {
   const [cloudSaving, setCloudSaving] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [loadCompleted, setLoadCompleted] = useState(false);
   const [isPdfGenerating, setIsPdfGenerating] = useState(false);
+  const saveQueue = useRef(createSerialTaskQueue());
+  const saveRevision = useRef(0);
 
   // Subscription Plans & Usage states
   const [userPlan, setUserPlan] = useState<"free" | "pro" | "unlimited">("free");
@@ -167,28 +170,35 @@ export default function App() {
     return () => subscription.unsubscribe();
   }, []);
 
-  // Automatically save cvData and tailorResult to Supabase whenever they change
+  // Debounce edits, then serialize cloud writes so an older slow request
+  // can never finish after and overwrite a newer CV snapshot.
   useEffect(() => {
     if (!user || !loadCompleted) return;
 
+    const revision = ++saveRevision.current;
+    const userId = user.id;
+    const cvSnapshot = cvData;
+    const tailorSnapshot = tailorResult;
     setCloudSaving("saving");
-    const delayDebounceFn = setTimeout(async () => {
-      try {
+
+    const delayDebounceFn = setTimeout(() => {
+      void saveQueue.current.enqueue(async () => {
         const { error } = await supabase
           .from("users")
           .update({
-            cv_data: cvData,
-            tailor_result: tailorResult,
+            cv_data: cvSnapshot,
+            tailor_result: tailorSnapshot,
             updated_at: new Date().toISOString()
           })
-          .eq("id", user.id);
+          .eq("id", userId);
         if (error) throw error;
-        setCloudSaving("saved");
-      } catch (error) {
+      }).then(() => {
+        if (saveRevision.current === revision) setCloudSaving("saved");
+      }).catch((error) => {
         console.error("Error auto-saving to Supabase:", error);
-        setCloudSaving("error");
-      }
-    }, 1500); // 1.5s debounce
+        if (saveRevision.current === revision) setCloudSaving("error");
+      });
+    }, 1500);
 
     return () => clearTimeout(delayDebounceFn);
   }, [cvData, tailorResult, user, loadCompleted]);

@@ -5,6 +5,7 @@ import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Type } from "@google/genai";
 import mammoth from "mammoth";
 import rateLimit from "express-rate-limit";
+import { createClient } from "@supabase/supabase-js";
 import { parseCVData, parseTailoredCVResult } from "./src/utils/cvValidation";
 
 // Polyfill DOMMatrix for pdf-parse with type definitions
@@ -61,8 +62,64 @@ const apiLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-// Apply rate limiter to all API endpoints
+// Apply a general rate limit to all API endpoints.
 app.use("/api", apiLimiter);
+
+// Verify signed-in users with Supabase. Anonymous sandbox requests remain
+// available, but receive a much smaller shared IP-based allowance.
+const supabaseAuthClient =
+  process.env.VITE_SUPABASE_URL && process.env.VITE_SUPABASE_ANON_KEY
+    ? createClient(process.env.VITE_SUPABASE_URL, process.env.VITE_SUPABASE_ANON_KEY, {
+        auth: {
+          autoRefreshToken: false,
+          persistSession: false,
+          detectSessionInUrl: false,
+        },
+      })
+    : null;
+
+const guestAiLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 5,
+  message: {
+    error: "The guest AI limit has been reached. Sign in to continue using your CV workspace.",
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const aiAccessGuard: express.RequestHandler = async (req, res, next) => {
+  const authorization = req.header("authorization");
+
+  if (!authorization) {
+    guestAiLimiter(req, res, next);
+    return;
+  }
+
+  const [scheme, accessToken] = authorization.split(" ");
+  if (scheme !== "Bearer" || !accessToken) {
+    res.status(401).json({ error: "A valid sign-in session is required." });
+    return;
+  }
+
+  if (!supabaseAuthClient) {
+    res.status(503).json({ error: "Account verification is not configured on this server." });
+    return;
+  }
+
+  try {
+    const { data, error } = await supabaseAuthClient.auth.getUser(accessToken);
+    if (error || !data.user) {
+      res.status(401).json({ error: "Your sign-in session is invalid or expired. Please sign in again." });
+      return;
+    }
+
+    res.locals.userId = data.user.id;
+    next();
+  } catch {
+    res.status(503).json({ error: "Unable to verify your sign-in session. Please try again." });
+  }
+};
 
 // Initialize Gemini API
 const ai = new GoogleGenAI({
@@ -183,7 +240,7 @@ const tailoredCVResultSchema = {
 // --- API ROUTES ---
 
 // Parse raw resume text into structured CVData
-app.post("/api/parse-cv", async (req, res) => {
+app.post("/api/parse-cv", aiAccessGuard, async (req, res) => {
   try {
     const { text } = req.body ?? {};
     if (!text || typeof text !== "string") {
@@ -230,7 +287,7 @@ ${text}
 });
 
 // Parse PDF, DOCX, Word, or TXT file into structured CVData
-app.post("/api/parse-cv-file", async (req, res) => {
+app.post("/api/parse-cv-file", aiAccessGuard, async (req, res) => {
   try {
     const { fileData, fileName, mimeType } = req.body ?? {};
     if (!fileData || typeof fileData !== "string") {
@@ -313,7 +370,7 @@ ${extractedText}
 });
 
 // Tailor an existing CV to a job description
-app.post("/api/tailor-cv", async (req, res) => {
+app.post("/api/tailor-cv", aiAccessGuard, async (req, res) => {
   try {
     const { cvData, jobDescription } = req.body ?? {};
     if (!cvData || typeof jobDescription !== "string") {

@@ -21,6 +21,8 @@
 - Added Supabase bearer-token verification for signed-in AI API requests and a shared guest AI limit of five requests per hour per IP.
 - Added a shared frontend API-header helper so signed-in import/tailoring requests send the current Supabase access token.
 - Added typed Master Career Profile and independent CV Document models, plus a pure legacy-data conversion helper that creates separate copies without writing to the database.
+- Added a proposed additive Supabase migration for career_profiles and cv_documents with owner-scoped RLS policies. It is committed but has NOT been applied to any database.
+- Added migration instructions covering backups, staging, cross-user RLS tests and legacy-data comparison.
 - Added migration-helper tests proving profile/document data isolation.
 - Updated the README to describe Supabase as the active integration and document current limitations.
 - Added input size limits for pasted CV text, job descriptions and uploaded documents.
@@ -43,7 +45,7 @@
 ### Confirmed outstanding work / blockers
 1. **API quotas:** signed-in AI requests now verify their Supabase access token; anonymous sandbox calls share a five-request-per-hour IP limit. Per-user plan entitlements, persistent quotas and abuse monitoring are still not enforced server-side. These remain public-launch blockers.
 2. **Supabase schema/RLS:** the deployed database schema and RLS policies are not available through repository inspection. Do not run migrations or alter existing user records until the live schema, policies and backup are reviewed.
-3. **Data architecture:** the current app still stores one `cv_data` and one `tailor_result` on the existing `users` record. Master Career Profile and independent CV documents are not implemented yet.
+3. **Data architecture:** the current app still stores one `cv_data` and one `tailor_result` on the existing `users` record. The new TypeScript models, conversion helper and additive SQL migration are preparation only; the application is not yet wired to the new tables.
 4. **PDF:** export still uses html2canvas + jsPDF screenshot rendering. The text-based paginated document engine is not implemented.
 5. **Templates/themes:** the current preview style still combines structure and appearance.
 6. **Autosave:** the current debounced update does not yet provide version/conflict protection.

@@ -116,7 +116,7 @@ export default function CVImport({ onImportSuccess }: CVImportProps) {
         throw new Error(errData.error || "Failed to parse document. Please try again.");
       }
 
-      const parsedCV: CVData = await response.json();
+      const parsedCV = parseCVData(await response.json());
       onImportSuccess(parsedCV);
     } catch (err: any) {
       console.error(err);

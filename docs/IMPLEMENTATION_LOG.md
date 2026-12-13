@@ -1,0 +1,123 @@
+# CV Builder 3 — Implementation Log
+
+## 2026-12-13 — Strategy and initial foundation pass
+
+### Product decisions
+- Audience: public.
+- Differentiation: professional CV quality and trustworthy AI assistance.
+- Development approach: evolve the existing React/TypeScript, Express and Supabase application.
+- Approved strategy: [DEVELOPMENT_STRATEGY.md](./DEVELOPMENT_STRATEGY.md).
+
+### Branch and ownership
+- Working branch: `codex/cv-builder3-professional-foundation-01`.
+- Base: `main` at `987016955d7aca686cafafe08eea0a1f86ff88e3`.
+- `main` has not been changed.
+- No pull request has been opened and no merge has been performed.
+
+### Implemented in this pass
+- Added a runtime CV data normalizer/validator for imported and AI-generated payloads.
+- Applied validation to JSON imports, parsed text/file responses and AI tailoring responses in the browser.
+- Applied the same validation at the Express API boundary for AI parser results and tailoring inputs/outputs.
+- Added Supabase bearer-token verification for signed-in AI API requests and a shared guest AI limit of five requests per hour per IP.
+- Added a shared frontend API-header helper so signed-in import/tailoring requests send the current Supabase access token.
+- Added typed Master Career Profile and independent CV Document models, plus a pure legacy-data conversion helper that creates separate copies without writing to the database.
+- Added a proposed additive Supabase migration for career_profiles and cv_documents with owner-scoped RLS policies. It is committed but has NOT been applied to any database.
+- Added migration instructions covering backups, staging, cross-user RLS tests and legacy-data comparison.
+- Added migration-helper tests proving profile/document data isolation.
+- Updated the README to describe Supabase as the active integration and document current limitations.
+- Added input size limits for pasted CV text, job descriptions and uploaded documents.
+- Added unit tests for valid, missing and malformed CV data and tailoring responses.
+- Added a GitHub Actions workflow for type-checking, unit tests and production build.
+- Replaced random React preview fallback keys with stable index-based fallbacks; imported records missing IDs receive IDs during normalization.
+- Corrected unsupported marketing language around ATS outcomes and labeled the landing-page graphic as illustrative.
+- Removed placeholder pricing claims from the public landing page.
+- Disabled the simulated checkout UI until real billing and server-side entitlements exist.
+- Removed the stale Firebase sandbox notice from the Supabase authentication screen.
+- Removed authentication/configuration logs that included email addresses or environment details.
+
+### Verification
+- GitHub Actions run `49094641203` passed all steps (install, type-check, unit tests and build) at commit `55c35afca3c5e0f3da726bf780c33e1a099625cb`.
+- GitHub Actions run `49094780626` passed all steps (install, type-check, unit tests and build) at commit `86ffaa48d85927aac250b322adeeb7b26195bf64`.
+- GitHub Actions run `49095443175` passed all steps (install, type-check, unit tests and production build) at commit `cb1e63119b4dfa4bf732f45e19a7c803d657f302`, including the workspace model/helper, API bearer verification, README and proposed SQL migration.
+- No local interactive/browser testing was performed in this pass.
+- CI success is not a substitute for manual CV import, tailoring, autosave and PDF regression checks.
+
+### Confirmed outstanding work / blockers
+1. **API quotas:** signed-in AI requests now verify their Supabase access token; anonymous sandbox calls share a five-request-per-hour IP limit. Per-user plan entitlements, persistent quotas and abuse monitoring are still not enforced server-side. These remain public-launch blockers.
+2. **Supabase schema/RLS:** the deployed database schema and RLS policies are not available through repository inspection. Do not run migrations or alter existing user records until the live schema, policies and backup are reviewed.
+3. **Data architecture:** the current app still stores one `cv_data` and one `tailor_result` on the existing `users` record. The new TypeScript models, conversion helper and additive SQL migration are preparation only; the application is not yet wired to the new tables.
+4. **PDF:** export still uses html2canvas + jsPDF screenshot rendering. The text-based paginated document engine is not implemented.
+5. **Templates/themes:** the current preview style still combines structure and appearance.
+6. **Autosave:** the current debounced update does not yet provide version/conflict protection.
+7. **Firebase cleanup:** Firebase dependency/configuration remains in the repository pending a complete import/runtime/deployment trace. Do not remove it based on configuration files alone.
+8. **Billing/entitlements:** simulated checkout UI is disabled, but legacy plan and usage logic remains in the app. Replace it with server-enforced entitlements only after the account/database model is verified.
+
+### 2026-12-13 — Text-based PDF renderer foundation
+
+- Added `src/utils/cvPdf.ts`, a selectable-text A4 PDF renderer using jsPDF text primitives rather than rasterizing the preview.
+- Added single-column ATS-oriented document flow with wrapped text, page overflow handling, section headings, consistent margins and page numbering.
+- Included experience, education, skills, projects, certifications, languages and contact details.
+- Replaced the screenshot/html2canvas exporter in `App.tsx`; exports now use the active original or tailored CV data directly.
+- Added PDF renderer tests for PDF structure, multi-page output and safe filenames.
+- Removed html2canvas from the active export path; dependency cleanup is deferred until a full usage trace.
+- Limitations: renderer currently uses jsPDF's built-in Helvetica fonts (no custom font embedding), has one professional single-column layout, and requires visual inspection with representative CVs. Unicode coverage is limited by built-in PDF fonts; multilingual output and typography need a later font-embedding pass.
+
+### Next work package
+- Confirm the latest CI run is green.
+- Complete a source-level API authentication design that respects the existing guest sandbox.
+- Obtain/inspect live Supabase schema and RLS before planning migration SQL.
+- Continue safe editor/data-service improvements without changing the deployed database.
+
+### 2026-12-13 — First professional PDF template pair
+
+- Added an explicit PDF layout selector to the export controls, separate from the existing preview appearance selector.
+- Implemented **ATS Professional** as a conventional, left-aligned, single-column document with minimal decoration and a clear reading hierarchy.
+- Implemented **Executive** as a distinct premium masthead layout with centered identity/contact details, a theme-colored header band and stronger section hierarchy; body content remains selectable text and in conventional section order.
+- Both layouts use the same A4 pagination engine and support the full current CV data model.
+- Extended PDF tests to cover both layouts, sample one-page output and long-CV pagination.
+- The selector currently controls PDF export only; the on-screen HTML preview remains the legacy four-style preview and is not yet a live representation of either PDF layout.
+- Both templates still use built-in Helvetica; embedded font coverage, Arabic shaping, advanced section keep-together rules and visual regression checks remain outstanding.
+
+### 2026-12-13 — Live preview aligned with PDF layout
+
+- Added a dedicated document-style preview that follows the selected **ATS Professional** or **Executive** layout rather than the legacy three-column preview.
+- The preview now uses the same theme palette selection as PDF export; theme controls appearance while the layout selector controls document structure.
+- ATS Professional preview uses a conventional left-aligned masthead and single-column content flow.
+- Executive preview uses a centered identity masthead with the selected theme accent, followed by the same single-column content order as its PDF counterpart.
+- Aligned visible content details with the PDF renderer, including current-role dates displayed as “Present”, education, skills, projects, certifications and languages.
+- The existing legacy CVPreview component is retained in the repository but is no longer used by the main workspace preview.
+- Verification still required: CI type-check/build and manual visual comparison of both layouts against generated PDFs at desktop and mobile widths. This is a structural preview alignment, not a pixel-identical PDF renderer; browser pagination and exact line wrapping can differ from jsPDF.
+
+### 2026-12-13 — Professional PDF export milestone: Unicode, Arabic and pagination
+
+- Bundled the Google Fonts **Noto Sans Arabic** variable TrueType font under the SIL Open Font License 1.1; retained the upstream license text in `src/assets/OFL-NotoSansArabic.txt`.
+- The font module is dynamically imported only when the CV contains Arabic-script characters, keeping Latin-only PDF generation on the smaller built-in Helvetica path.
+- PDF generation is now asynchronous so the font can be registered before rendering.
+- Arabic CV text uses the embedded Unicode font, jsPDF Arabic contextual shaping and RTL direction handling. Arabic names, summaries, role titles, metadata, bullet descriptions, skills, projects, certifications and languages are rendered through the RTL-aware text path.
+- Unicode-safe filename sanitization now preserves Arabic and other Unicode letters/numbers.
+- Long paragraphs are split across pages in bounded line chunks instead of being emitted as one oversized text block past the page footer.
+- Added automated coverage for embedded TrueType font resources, ToUnicode maps, Identity-H encoding, Arabic CV input, Unicode text extraction, PDF page rasterization, Unicode filenames and very long paragraph pagination.
+- Updated the live HTML preview to use automatic per-element text direction for mixed Arabic/English content.
+- Corrected the server's PDF upload parser integration to use the installed `pdf-parse` v2 `PDFParse` class API, including parser cleanup. The prior function-style call was incompatible with the declared v2 dependency and could break PDF imports.
+- Updated README capability and limitation statements to reflect the selectable-text PDF engine and its current verification scope.
+- Verification: GitHub Actions run #55 passed dependency installation, TypeScript type-check, all unit tests and production build. The Arabic regression test verifies embedded font resources, Unicode mappings, Arabic-script glyph data, PDF text parsing, PNG rasterization and cleanup. Pagination tests cover multi-page CVs and exceptionally long paragraphs.
+- Visual limitation: automated PNG rasterization confirms the PDF can be rendered, but no human visual review of the generated Arabic pages has been performed. RTL text extraction order and mixed-direction presentation can vary by PDF reader; manual review in Acrobat/Chrome and with real bilingual CVs remains a release acceptance item. Automated checks do not replace manual visual inspection of Arabic glyph shaping, mixed-direction lines, and multi-page PDF output across desktop/mobile browsers.
+
+### 2026-12-13 — Serialized autosave reliability foundation
+
+- Added a small asynchronous task queue for Supabase CV writes. Writes execute in submission order, so a slower older save cannot complete after a newer save and overwrite it.
+- Kept the existing 1.5-second debounce and legacy `users.cv_data` / `users.tailor_result` storage contract unchanged; no live schema or user data migration was attempted.
+- Save status is now revision-aware: completion or failure from an older queued save cannot replace the visible status of a newer edit.
+- Added unit tests for ordered execution and queue recovery after a failed write, and included them in the standard test command.
+- This addresses out-of-order client writes but is not full multi-device optimistic concurrency control. That requires a verified version column/RPC or equivalent server-side compare-and-swap after the live Supabase schema is reviewed.
+- The auth bootstrap still contains duplicated initial-session/profile hydration paths and remains a separate Phase 1 task.
+
+### 2026-12-13 — Master Profile and CV Library domain foundation
+
+- Added the `CVWorkspace` aggregate type with a Master Career Profile, independent CV documents and an active-document pointer.
+- Added pure workspace operations to create a workspace from legacy CV data, create a new CV from a master snapshot, duplicate, rename, update, switch and delete documents, and update the master profile.
+- Document updates deep-copy their CV payload and increment document versions; master-profile updates intentionally do not rewrite existing CV documents. New documents record the source profile version used to create them.
+- Added tests for independent data ownership, duplicate isolation, rename validation, active-document selection, deletion and master/document separation.
+- Updated the standard test command to include the new workspace test suite.
+- This is a tested domain/data foundation only. It is not connected to the React editor, browser storage or Supabase; the current app still reads/writes the legacy `users` row. No SQL was applied and no user data was migrated.
+- Next work: implement the CV Library/Master Profile UI, then complete Supabase schema/RLS review, staging migration, legacy backfill, compatibility period, document-aware editor integration and server-side version conflict handling.

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Sparkles, FileText, UploadCloud, Edit3, Settings2, Printer, Check, Copy, Download, RefreshCw, Layers, Loader2, LogOut, Cloud, CloudOff, Lock, Info } from "lucide-react";
-import { CVData, TailoredCVResult, TemplateStyle } from "./types";
+import { CVData, CVTemplateId, TailoredCVResult, TemplateStyle } from "./types";
 import { initialCV, sampleJobDescription } from "./initialCV";
 import CVForm from "./components/CVForm";
 import CVImport from "./components/CVImport";
@@ -19,6 +19,7 @@ export default function App() {
   const [tailorResult, setTailorResult] = useState<TailoredCVResult | null>(null);
   const [activeTab, setActiveTab] = useState<"edit" | "import" | "tailor">("edit");
   const [previewStyle, setPreviewStyle] = useState<TemplateStyle>("modern");
+  const [pdfTemplate, setPdfTemplate] = useState<CVTemplateId>("ats-professional");
   const [previewData, setPreviewData] = useState<"original" | "tailored">("original");
 
   const [user, setUser] = useState<User | null>(null);
@@ -265,7 +266,7 @@ export default function App() {
         ? tailorResult.tailoredCV
         : cvData;
       const suffix = previewData === "tailored" ? "_Tailored_CV" : "_CV";
-      const pdf = buildCVPdf(activeCV, previewStyle);
+      const pdf = buildCVPdf(activeCV, previewStyle, pdfTemplate);
       pdf.save(sanitizePdfFilename(activeCV.personalInfo?.fullName || "Resume", suffix));
 
       // Usage is recorded only after the browser save action succeeds.
@@ -686,7 +687,20 @@ export default function App() {
             {/* Quick Export controls */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-gray-500 border-t border-gray-100 pt-4 mt-2">
               <span className="hidden sm:inline">Tip: Custom templates adapt beautifully to PDF layouts.</span>
-              <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
+              <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto justify-end">
+                <label className="flex items-center gap-2 text-gray-600 font-semibold">
+                  <span>PDF layout</span>
+                  <select
+                    value={pdfTemplate}
+                    onChange={(event) => setPdfTemplate(event.target.value as CVTemplateId)}
+                    className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-gray-800 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    aria-label="Choose PDF layout"
+                    id="pdf-template-select"
+                  >
+                    <option value="ats-professional">ATS Professional</option>
+                    <option value="executive">Executive</option>
+                  </select>
+                </label>
                 <button
                   type="button"
                   onClick={handlePrint}

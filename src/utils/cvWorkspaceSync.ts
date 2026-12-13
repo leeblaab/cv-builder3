@@ -1,4 +1,4 @@
-import { CVData, CVDocument, CVWorkspace } from "../types";
+import { CVData, CVDocument, CVTemplateId, CVThemeId, CVWorkspace, TemplateStyle } from "../types";
 
 /**
  * Server-free mirror of a CVWorkspace onto the legacy single-CV App state.
@@ -12,14 +12,38 @@ import { CVData, CVDocument, CVWorkspace } from "../types";
 export interface DocumentSnapshot {
   cvData: CVData;
   tailorResult: unknown;
-  previewStyle: string;
+  previewStyle: TemplateStyle;
+  templateId: CVTemplateId;
 }
 
-/** Stamps the legacy editor state into the active document before switching. */
+/**
+ * The document-level theme id used by the workspace schema. It overlaps the
+ * App's `TemplateStyle` on "classic"/"modern"; the workspace theme vocabulary
+ * ("charcoal") has no live editor style and vice versa ("tech"/"creative"),
+ * so the mapping below keeps persisted documents inside the intersection.
+ */
+const SHARED_THEME_IDS: TemplateStyle[] = ["classic", "modern"];
+
+function sharedThemeFrom(templateStyle: TemplateStyle): CVThemeId {
+  return SHARED_THEME_IDS.includes(templateStyle)
+    ? (templateStyle as CVThemeId)
+    : "classic";
+}
+
+/** Editor style for a document (falls back when its stored theme is unusable). */
+export function documentThemeStyle(document: CVDocument): TemplateStyle {
+  return SHARED_THEME_IDS.includes(document.themeId as TemplateStyle)
+    ? (document.themeId as TemplateStyle)
+    : "modern";
+}
+
+/** Stamps the legacy editor state (content + per-document styles) into the
+ * active document before switching. Style changes bump the version too. */
 export function commitActiveDocument(
   workspace: CVWorkspace,
   liveCvData: CVData,
-  liveTailorResult: unknown
+  liveTailorResult: unknown,
+  liveStyles?: { previewStyle?: TemplateStyle; templateId?: CVTemplateId }
 ): CVWorkspace {
   const active = workspace.documents.find((doc) => doc.id === workspace.activeDocumentId);
   if (!active) return workspace;
@@ -27,14 +51,21 @@ export function commitActiveDocument(
   const tailorSnapshot = extractTailoredCv(liveTailorResult);
   const nextCv = tailorSnapshot ?? liveCvData;
 
+  const nextTheme = liveStyles?.previewStyle ? sharedThemeFrom(liveStyles.previewStyle) : active.themeId;
+  const nextTemplate = liveStyles?.templateId ?? active.templateId;
+
   const cvChanged = JSON.stringify(nextCv) !== JSON.stringify(active.cvData);
-  if (!cvChanged) return workspace;
+  const themeChanged = nextTheme !== active.themeId;
+  const templateChanged = nextTemplate !== active.templateId;
+  if (!cvChanged && !themeChanged && !templateChanged) return workspace;
 
   const documents = workspace.documents.map((doc) =>
     doc.id === active.id
       ? {
           ...doc,
           cvData: JSON.parse(JSON.stringify(nextCv)) as CVData,
+          themeId: nextTheme,
+          templateId: nextTemplate,
           version: doc.version + 1,
           updatedAt: new Date().toISOString(),
         }

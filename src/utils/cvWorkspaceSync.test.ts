@@ -7,7 +7,7 @@ import {
   updateWorkspaceDocumentData,
   setActiveWorkspaceDocument,
 } from "./cvWorkspace";
-import { commitActiveDocument, extractTailoredCv, documentEditorContent } from "./cvWorkspaceSync";
+import { commitActiveDocument, extractTailoredCv, documentEditorContent, documentThemeStyle } from "./cvWorkspaceSync";
 
 function ids() { let count = 0; return (prefix: string) => `${prefix}-test-${++count}`; }
 
@@ -50,5 +50,41 @@ describe("workspace sync helpers", () => {
     assert.equal(extractTailoredCv(null), null);
     assert.equal(extractTailoredCv({}), null);
     assert.equal(extractTailoredCv({ tailoredCV: "nope" }), null);
+  });
+
+  it("commits live theme and template into the active document", () => {
+    const ws = createWorkspaceFromLegacy("u", initialCV, "t0", ids());
+    const committed = commitActiveDocument(ws, initialCV, null, {
+      previewStyle: "classic",
+      templateId: "executive",
+    });
+    const doc = committed.documents[0];
+    assert.equal(doc.themeId, "classic");
+    assert.equal(doc.templateId, "executive");
+    assert.equal(doc.version, ws.documents[0].version + 1);
+    // Style-only change with no content edit still commits exactly once.
+    assert.equal(commitActiveDocument(committed, initialCV, null, {
+      previewStyle: "classic",
+      templateId: "executive",
+    }), committed);
+  });
+
+  it("maps non-workspace editor styles onto the shared theme vocabulary", () => {
+    const ws = createWorkspaceFromLegacy("u", initialCV, "t0", ids());
+    const committed = commitActiveDocument(ws, initialCV, null, {
+      previewStyle: "tech",
+      templateId: "ats-professional",
+    });
+    // "tech" has no workspace theme; falls back to "classic".
+    assert.equal(committed.documents[0].themeId, "classic");
+    assert.equal(documentThemeStyle(committed.documents[0]), "classic");
+  });
+
+  it("documentThemeStyle falls back for stored themes the editor cannot render", () => {
+    const ws = createWorkspaceFromLegacy("u", initialCV, "t0", ids());
+    const doc = { ...ws.documents[0], themeId: "charcoal" as const };
+    assert.equal(documentThemeStyle(doc), "modern");
+    const doc2 = { ...ws.documents[0], themeId: "classic" as const };
+    assert.equal(documentThemeStyle(doc2), "classic");
   });
 });

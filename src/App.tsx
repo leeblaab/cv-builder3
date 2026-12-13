@@ -27,6 +27,7 @@ import {
 import {
   commitActiveDocument,
   documentEditorContent,
+  documentThemeStyle,
 } from "./utils/cvWorkspaceSync";
 
 export default function App() {
@@ -185,7 +186,10 @@ export default function App() {
       setWorkspace((current) => {
         if (!current || !current.activeDocumentId || current.activeDocumentId !== workspace.activeDocumentId) return current;
         const tailored = previewData === "tailored" ? tailorResult : null;
-        const withTailor = commitActiveDocument(current, cvData, tailored);
+        const withTailor = commitActiveDocument(current, cvData, tailored, {
+          previewStyle,
+          templateId: pdfTemplate,
+        });
         // Keep the version number stable for keystroke-level mirrors;
         // commitActiveDocument already stamped updatedAt and the tailor snapshot.
         const previous = workspace.documents.find((doc) => doc.id === current.activeDocumentId);
@@ -200,7 +204,7 @@ export default function App() {
     }, 800);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cvData, tailorResult, previewData, editingMaster, workspace?.activeDocumentId, Boolean(workspace)]);
+  }, [cvData, tailorResult, previewData, previewStyle, pdfTemplate, editingMaster, workspace?.activeDocumentId, Boolean(workspace)]);
 
   // Success hook when Gemini parses raw text CV
   const handleImportSuccess = (parsedData: CVData) => {
@@ -237,7 +241,10 @@ export default function App() {
 
   const handleOpenDocument = (documentId: string) => {
     if (!workspace || !activeDocument) return;
-    const committed = commitActiveDocument(workspace, cvData, previewData === "tailored" ? tailorResult : null);
+    const committed = commitActiveDocument(workspace, cvData, previewData === "tailored" ? tailorResult : null, {
+      previewStyle,
+      templateId: pdfTemplate,
+    });
     const next = setActiveWorkspaceDocument(committed, documentId);
     const opened = next.documents.find((doc) => doc.id === documentId)!;
     setWorkspace(next);
@@ -245,6 +252,7 @@ export default function App() {
     setTailorResult(null);
     setPreviewData("original");
     setPdfTemplate(opened.templateId);
+    setPreviewStyle(documentThemeStyle(opened));
     setWorkspaceView("editor");
     setActiveTab("edit");
   };
@@ -252,17 +260,24 @@ export default function App() {
   const handleCreateFromMaster = (title: string, targetRole: string) => {
     if (!workspace) return;
     try {
-      const committed = commitActiveDocument(workspace, cvData, previewData === "tailored" ? tailorResult : null);
+      const committed = commitActiveDocument(workspace, cvData, previewData === "tailored" ? tailorResult : null, {
+        previewStyle,
+        templateId: pdfTemplate,
+      });
       const next = createWorkspaceDocument(committed, {
         title,
         targetRole,
         templateId: pdfTemplate,
+        // Carry the current editor theme when it maps onto a workspace theme.
+        themeId: previewStyle === "classic" || previewStyle === "modern" ? previewStyle : undefined,
       });
       setWorkspace(next);
       const created = next.documents.find((doc) => doc.id === next.activeDocumentId)!;
       setCVData(documentEditorContent(created).cvData);
       setTailorResult(null);
       setPreviewData("original");
+      setPdfTemplate(created.templateId);
+      setPreviewStyle(documentThemeStyle(created));
       setWorkspaceView("editor");
       setActiveTab("edit");
     } catch (error) {
@@ -273,7 +288,10 @@ export default function App() {
   const handleDuplicateDocument = (documentId: string) => {
     if (!workspace) return;
     try {
-      const committed = commitActiveDocument(workspace, cvData, previewData === "tailored" ? tailorResult : null);
+      const committed = commitActiveDocument(workspace, cvData, previewData === "tailored" ? tailorResult : null, {
+        previewStyle,
+        templateId: pdfTemplate,
+      });
       const next = duplicateWorkspaceDocument(committed, documentId);
       setWorkspace(next);
     } catch (error) {
@@ -297,6 +315,8 @@ export default function App() {
       setCVData(documentEditorContent(reopened).cvData);
       setTailorResult(null);
       setPreviewData("original");
+      setPdfTemplate(reopened.templateId);
+      setPreviewStyle(documentThemeStyle(reopened));
     }
   };
 

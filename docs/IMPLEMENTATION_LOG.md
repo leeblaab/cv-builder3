@@ -121,3 +121,42 @@
 - Updated the standard test command to include the new workspace test suite.
 - This is a tested domain/data foundation only. It is not connected to the React editor, browser storage or Supabase; the current app still reads/writes the legacy `users` row. No SQL was applied and no user data was migrated.
 - Next work: implement the CV Library/Master Profile UI, then complete Supabase schema/RLS review, staging migration, legacy backfill, compatibility period, document-aware editor integration and server-side version conflict handling.
+
+### 2026-12-13 — CV Library / Master Profile wired into the app (browser-local, Supabase-free)
+
+Owner direction for this session: set Supabase aside and implement everything possible off the planned documentation. All work stayed on `codex/cv-builder3-professional-foundation-01`; no merge, no push.
+
+#### Files added
+- `src/utils/cvWorkspaceStorage.ts` — per-user browser-local workspace persistence (key `cvbuilder3:workspace:<userId>`, guest sandbox uses `guest`). `parseStoredWorkspace` validates CV payloads through `parseCVData`, returns null on corrupt payloads so callers re-migrate, and repairs stale active-document pointers.
+- `src/utils/cvWorkspaceSync.ts` — `commitActiveDocument` (mirrors live editor state into the active document only, stamps updatedAt and the tailored snapshot), `extractTailoredCv`, `documentEditorContent`.
+- `src/hooks/useCvWorkspace.ts` — loads the persisted workspace for the current identity (user id or guest), migrates legacy `cv_data` once into a workspace, and persists every change.
+- `src/components/CVLibrary.tsx` — Master Profile source-of-truth card (version/roles/skills/updated) plus a document grid with Open, Duplicate, Rename and Delete.
+- `src/utils/cvWorkspaceStorage.test.ts`, `src/utils/cvWorkspaceSync.test.ts` — round-trip, corruption fallback, stale-pointer repair, per-user scoping, migration/reload, commit isolation, tailored-snapshot preference; both wired into `npm test`.
+
+#### Files changed
+- `src/supabase.ts` — the client no longer crashes at import when env vars are missing; it warns and exports `supabaseConfigured` so every cloud path can be gated.
+- `src/App.tsx` —
+  - Auth bootstrap consolidated to a single hydration path (`onAuthStateChange` + `getSession` INITIAL_SESSION) instead of the duplicated inline blocks (Phase 1 item), gated on `supabaseConfigured`.
+  - Autosave skips cloud writes when Supabase is unconfigured (status stays idle); the legacy 1.5 s debounce + serial queue + `users.cv_data` / `users.tailor_result` contract is unchanged when configured.
+  - New “CV Library” tab renders `CVLibrary`; handlers open / create-from-master / duplicate / rename / delete documents; opening a document restores its own content, clears tailor state and follows the document's PDF layout.
+  - Master Profile edit mode reuses the editor form behind a banner (Save Master / Cancel) committing through `updateWorkspaceMasterProfile`; existing documents are never rewritten.
+  - Debounced (800 ms) mirror of editor keystrokes into the active workspace document without document-version churn.
+- `package.json` — added missing `@types/react` / `@types/react-dom` devDependencies; extended the test command.
+
+#### Verification (actually executed)
+- `npm test`: 35 tests, 35 pass, 0 fail (includes the 2 new suites).
+- `npm run build`: succeeds; the new library code is present in the emitted bundle (`tab-cv-library` found in `dist/assets/index-*.js`).
+- Live browser smoke test against the running dev server (guest sandbox): CV Library tab renders the migrated legacy document; “New CV From Master” created an independent active document (“Test Engineer CV”) and switched the editor to it; library then showed both documents with correct ACTIVE state persisted under `cvbuilder3:workspace:guest`; “Edit Master Profile” showed the banner, Save Master bumped master to v2 while documents stayed at v1; a full page reload restored the workspace from localStorage. The smoke-test workspace was cleared from localStorage afterwards.
+
+#### Known issues / limitations
+- `npx tsc --noEmit` crashes with a TypeScript 5.8.3 internal error (`getConstructorDefinedThisAssignmentTypes`). Verified pre-existing: the same crash occurs on the untouched baseline commit via `git stash`, so it is not introduced by this work; CI's type-check step is expected to fail identically until the toolchain issue is addressed (likely a Vite-plugin-generated virtual file). Vite's build itself completed without errors.
+- Workspace storage is browser-local only (deliberate pre-Supabase state): no cross-device sync for signed-in users; guest data dies with browser storage.
+- Rename/create use `window.prompt`; inline forms are a follow-up.
+- Import/tailor/preview/PDF export still operate on the shared editor state, which the library keeps in sync with the active document, but are not yet document-scoped end-to-end.
+- Supabase remains unconfigured by owner decision; the proposed additive migration is still not applied anywhere, and the Phase 0 schema/RLS inspection is still pending before any server-side workspace persistence.
+
+#### Next work candidates (Supabase-free)
+- Document-scoped export paths (print/PDF filenames from document title).
+- Inline rename/create forms.
+- Archive/restore for documents.
+- CI investigation of the tsc 5.8.3 crash (toolchain pin).

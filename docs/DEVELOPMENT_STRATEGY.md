@@ -197,16 +197,29 @@ Start with Phase 0 and safe, reversible Phase 1 improvements. Do not create or a
 - [x] Switch and delete documents while maintaining a valid active-document pointer.
 - [x] Unit tests for lifecycle operations, isolation, validation and deletion behavior.
 
+### Completed in repository (browser-local workspace integration — Supabase-free)
+- [x] `cvWorkspaceStorage`: per-user browser-local persistence (`cvbuilder3:workspace:<userId>`, guest sandbox uses `guest`), with a parsing layer that validates CV payloads through `parseCVData`, tolerates corrupt payloads and repairs stale active-document pointers.
+- [x] `cvWorkspaceSync`: `commitActiveDocument` mirrors live editor state into the active document only, `extractTailoredCv` and `documentEditorContent` keep tailored snapshots and editor content consistent per document.
+- [x] `useCvWorkspace` hook: loads the persisted workspace for the current identity (signed-in id or guest), migrates legacy `cv_data` once, and persists every change.
+- [x] `CVLibrary` React panel: Master Profile source-of-truth card (version, roles, skills, updated date) and document grid with Open, Duplicate, Rename and Delete.
+- [x] App shell wiring: CV Library tab, open/create-from-master/duplicate/rename/delete handlers, and a dedicated Master Profile edit banner (Save Master / Cancel) that commits through `updateWorkspaceMasterProfile` without touching existing documents.
+- [x] Debounced keystroke-level mirroring of editor edits into the active workspace document without version churn.
+- [x] Editor header shows the active document title; opening a document restores its own content, tailor state is cleared and the PDF layout follows the document.
+- [x] Auth bootstrap consolidated to a single hydration path (`onAuthStateChange` + `getSession` INITIAL_SESSION) — a Phase 1 item — and the whole cloud path is now gated on `supabaseConfigured` so the app runs fully without Supabase env vars (Phase 0 preflight was skipped by owner decision; schema/RLS review stays mandatory before any schema work).
+- [x] Autosave skips cloud writes when Supabase is unconfigured; the legacy `users.cv_data` / `users.tailor_result` contract is untouched when it is configured.
+- [x] Unit tests for storage parsing/persistence and sync helpers wired into `npm test` (35 tests, all passing locally).
+- [x] Manual browser smoke test in the guest sandbox: library renders the migrated legacy document, create-from-master produces an independent active document, master edit bumps master version only, and a full page reload restores the workspace from localStorage.
+
 ### Remaining Phase 2 work (not yet implemented)
-- [ ] Build the CV Library and Master Profile screens in React.
 - [ ] Connect workspace reads/writes to Supabase only after live schema and policy review.
 - [ ] Apply the proposed additive migration to staging; validate ownership and relational constraints.
 - [ ] Backfill existing accounts from `users.cv_data` into one Master Profile and one initial CV document; compare source and destination payloads.
 - [ ] Preserve `users.cv_data` and `users.tailor_result` through a compatibility and rollback period.
-- [ ] Switch editor, import, tailoring, preview, print and PDF export to the selected document.
-- [ ] Define explicit “create from master” behavior; do not silently propagate master edits into existing role-specific CVs.
+- [ ] Switch import, tailoring, preview, print and PDF export fully to the selected document (editor is wired; export paths still use the shared editor state).
 - [ ] Add server-side optimistic concurrency and conflict resolution for multi-device edits.
 - [ ] Add account-scoped integration and browser tests for create, switch, duplicate, rename, delete, reopen and concurrent edits.
 - [ ] Add archive/restore and section-level visibility/order after core CRUD is stable.
+- [ ] Replace the prompt-based rename/create inputs with inline forms/modals.
+- [ ] Workspace storage is browser-local only: work does not currently follow a signed-in user across devices, and guest data is cleared when browser storage is cleared. This is a deliberate pre-Supabase staging state, not multi-device sync.
 
-**Current boundary:** workspace operations are pure in-memory functions with unit tests. They are not wired to the React editor, browser persistence or Supabase. The app continues using its existing `users.cv_data` / `users.tailor_result` contract. No migration has been applied.
+**Current boundary:** the workspace aggregate, its pure operations, browser-local persistence and the React library/editor integration are complete and tested. The app runs without any Supabase environment (cloud auth/sync disabled cleanly). No SQL has been applied and no server data was migrated; the legacy `users.cv_data` / `users.tailor_result` autosave contract remains in force when Supabase is configured.

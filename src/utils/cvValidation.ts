@@ -10,10 +10,12 @@ function asString(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
-function asStringArray(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter((item): item is string => typeof item === "string")
-    : [];
+function asStringArray(value: unknown, fieldName: string): string[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) {
+    throw new Error(`Invalid CV data: ${fieldName} must be a list of text values.`);
+  }
+  return value;
 }
 
 function createEntryId(prefix: string, index: number): string {
@@ -86,7 +88,7 @@ export function parseCVData(value: unknown): CVData {
       id: asString(item.id) || createEntryId("project", index),
       name: asString(item.name),
       description: asString(item.description),
-      technologies: asStringArray(item.technologies),
+      technologies: asStringArray(item.technologies, "project technologies"),
       link: asString(item.link),
     };
   });
@@ -96,7 +98,7 @@ export function parseCVData(value: unknown): CVData {
     return {
       id: asString(item.id) || createEntryId("skills", index),
       name: asString(item.name),
-      skills: asStringArray(item.skills),
+      skills: asStringArray(item.skills, "skills"),
     };
   });
 
@@ -113,8 +115,8 @@ export function parseCVData(value: unknown): CVData {
     education,
     projects,
     skills,
-    languages: asStringArray(value.languages),
-    certifications: asStringArray(value.certifications),
+    languages: asStringArray(value.languages, "languages"),
+    certifications: asStringArray(value.certifications, "certifications"),
   };
 }
 
@@ -149,10 +151,10 @@ export function parseTailoredCVResult(value: unknown): TailoredCVResult {
     tailoredCV: parseCVData(value.tailoredCV),
     analysis: {
       matchScore,
-      keywordsMatched: asStringArray(analysis.keywordsMatched),
-      keywordsMissing: asStringArray(analysis.keywordsMissing),
+      keywordsMatched: asStringArray(analysis.keywordsMatched, "matched keywords"),
+      keywordsMissing: asStringArray(analysis.keywordsMissing, "missing keywords"),
       summaryOfChanges: analysis.summaryOfChanges,
-      interviewTips: asStringArray(analysis.interviewTips),
+      interviewTips: asStringArray(analysis.interviewTips, "interview tips"),
     },
   };
 }

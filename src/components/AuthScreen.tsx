@@ -145,17 +145,8 @@ export default function AuthScreen({ onClose, initialIsSignUp = false }: AuthScr
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="bg-white py-8 px-4 border border-gray-100 shadow-xl rounded-2xl sm:px-10">
           {/* Sandbox Auth Notice */}
-          <div className="mb-6 bg-amber-50 border border-amber-200 p-4 rounded-xl text-xs text-amber-900 leading-relaxed space-y-2">
-            <div className="flex items-center gap-1.5 font-extrabold uppercase text-amber-700 tracking-wider">
-              <Sparkles className="w-4 h-4 text-amber-600 animate-pulse" />
-              <span>Sandbox Notice</span>
-            </div>
-            <p>
-              Email/Password registration is disabled in the system-managed sandbox Firebase console (which requires admin permissions to enable). 
-            </p>
-            <p className="font-bold text-amber-950">
-              Please click the Google Account button below to register or log in instantly with one click!
-            </p>
+          <div className="mb-6 bg-slate-50 border border-slate-200 p-4 rounded-xl text-xs text-slate-600 leading-relaxed">
+            Sign-in is managed through Supabase. Email/password and Google sign-in availability depends on the authentication providers enabled for this deployment.
           </div>
 
           {/* Primary Action: Google Account Connection */}
@@ -179,7 +170,7 @@ export default function AuthScreen({ onClose, initialIsSignUp = false }: AuthScr
             </div>
             <div className="relative flex justify-center text-xs">
               <span className="px-3 bg-white text-gray-400 font-semibold uppercase tracking-wider">
-                Email Option (Requires Console Config)
+                Email and Password
               </span>
             </div>
           </div>

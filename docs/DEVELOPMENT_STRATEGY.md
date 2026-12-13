@@ -183,3 +183,30 @@ Billing is deferred until the core product is validated. Any future payment flow
 ## First implementation work package
 
 Start with Phase 0 and safe, reversible Phase 1 improvements. Do not create or apply database migrations until the live Supabase schema and RLS policies are inspected. Do not remove Firebase until all imports, runtime usage and deployment dependencies have been traced.
+
+## Phase 2 progress — Master Profile and CV Library
+
+### Completed in repository (application-independent foundation)
+- [x] Typed `CVWorkspace` aggregate: one Master Career Profile, CV documents and an active-document pointer.
+- [x] Convert legacy single-CV data into independent master-profile and initial-document snapshots.
+- [x] Create a new CV document from the current Master Profile snapshot.
+- [x] Duplicate a document with deep-copied CV content and a new identity.
+- [x] Rename a document with title validation and version increment.
+- [x] Update one document without mutating siblings or the Master Profile.
+- [x] Update the Master Profile without silently overwriting existing CV documents.
+- [x] Switch and delete documents while maintaining a valid active-document pointer.
+- [x] Unit tests for lifecycle operations, isolation, validation and deletion behavior.
+
+### Remaining Phase 2 work (not yet implemented)
+- [ ] Build the CV Library and Master Profile screens in React.
+- [ ] Connect workspace reads/writes to Supabase only after live schema and policy review.
+- [ ] Apply the proposed additive migration to staging; validate ownership and relational constraints.
+- [ ] Backfill existing accounts from `users.cv_data` into one Master Profile and one initial CV document; compare source and destination payloads.
+- [ ] Preserve `users.cv_data` and `users.tailor_result` through a compatibility and rollback period.
+- [ ] Switch editor, import, tailoring, preview, print and PDF export to the selected document.
+- [ ] Define explicit “create from master” behavior; do not silently propagate master edits into existing role-specific CVs.
+- [ ] Add server-side optimistic concurrency and conflict resolution for multi-device edits.
+- [ ] Add account-scoped integration and browser tests for create, switch, duplicate, rename, delete, reopen and concurrent edits.
+- [ ] Add archive/restore and section-level visibility/order after core CRUD is stable.
+
+**Current boundary:** workspace operations are pure in-memory functions with unit tests. They are not wired to the React editor, browser persistence or Supabase. The app continues using its existing `users.cv_data` / `users.tailor_result` contract. No migration has been applied.

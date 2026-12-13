@@ -7,8 +7,7 @@ import CVImport from "./components/CVImport";
 import CVPreview from "./components/CVPreview";
 import JobTailor from "./components/JobTailor";
 import TailoredResult from "./components/TailoredResult";
-import { jsPDF } from "jspdf";
-import html2canvas from "html2canvas";
+import { buildCVPdf, sanitizePdfFilename } from "./utils/cvPdf";
 import { User } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import AuthScreen from "./components/AuthScreen";
@@ -259,59 +258,21 @@ export default function App() {
       return;
     }
 
-    const element = document.getElementById("printable-cv-stage");
-    if (!element) {
-      alert("Error: CV preview element not found. Please ensure the preview is rendered on screen.");
-      return;
-    }
-
     setIsPdfGenerating(true);
 
     try {
-      // Calculate optimized configurations for high fidelity conversion
-      const canvas = await html2canvas(element, {
-        scale: 2, // Higher density output
-        useCORS: true,
-        logging: false,
-        backgroundColor: "#ffffff",
-        allowTaint: true,
-      });
-
-      const imgData = canvas.toDataURL("image/png");
-
-      const pdf = new jsPDF("p", "mm", "a4");
-      const imgWidth = 210; // Standard A4 width in mm
-      const pageHeight = 297; // Standard A4 height in mm
-      const imgHeight = (canvas.height * imgWidth) / canvas.width;
-      let heightLeft = imgHeight;
-      let position = 0;
-
-      // Add first page
-      pdf.addImage(imgData, "PNG", 0, position, imgWidth, imgHeight);
-      heightLeft -= pageHeight;
-
-      // Add secondary pages if length exceeds a single standard page
-      while (heightLeft >= 0) {
-        position = heightLeft - imgHeight;
-        pdf.addPage();
-        pdf.addImage(imgData, "PNG", 0, position, imgWidth, imgHeight);
-        heightLeft -= pageHeight;
-      }
-
-      // Safe alphanumeric file name
-      const activeName = (previewData === "tailored" && tailorResult
-        ? tailorResult.tailoredCV.personalInfo?.fullName
-        : cvData.personalInfo?.fullName) || "Resume";
+      const activeCV = previewData === "tailored" && tailorResult
+        ? tailorResult.tailoredCV
+        : cvData;
       const suffix = previewData === "tailored" ? "_Tailored_CV" : "_CV";
-      const fileName = `${activeName.replace(/[^a-z0-9]/gi, "_")}${suffix}.pdf`;
+      const pdf = buildCVPdf(activeCV, previewStyle);
+      pdf.save(sanitizePdfFilename(activeCV.personalInfo?.fullName || "Resume", suffix));
 
-      pdf.save(fileName);
-      
-      // Successfully downloaded, increment usage!
+      // Usage is recorded only after the browser save action succeeds.
       incrementUsage();
-    } catch (error: any) {
+    } catch (error) {
       console.error("Failed to generate PDF:", error);
-      alert(`We couldn't generate the PDF directly. Please use the 'Print Fallback' option instead.`);
+      alert("We couldn't generate the PDF. Please try again or use the Print option.");
     } finally {
       setIsPdfGenerating(false);
     }

@@ -364,7 +364,10 @@ export default function App() {
         : cvData;
       const suffix = previewData === "tailored" ? "_Tailored_CV" : "_CV";
       const pdf = await buildCVPdf(activeCV, previewStyle, pdfTemplate);
-      pdf.save(sanitizePdfFilename(activeCV.personalInfo?.fullName || "Resume", suffix));
+      // Prefer the active document title so multi-CV libraries export
+      // distinguishable files; fall back to the candidate's name.
+      const documentTitle = !editingMaster && activeDocument ? activeDocument.title : null;
+      pdf.save(sanitizePdfFilename(documentTitle || activeCV.personalInfo?.fullName || "Resume", suffix));
 
       // Usage is recorded only after the browser save action succeeds.
       incrementUsage();

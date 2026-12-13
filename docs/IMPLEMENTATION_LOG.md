@@ -188,3 +188,15 @@ Owner direction for this session: set Supabase aside and implement everything po
 **Verification:** `npm test` -> 38 tests, 38 pass, 0 fail (3 new unit tests: style commit + version bump + idempotence, tech->classic fallback, charcoal->modern fallback). `npm run build` succeeded. Browser smoke (guest): creating "Theme Test Doc" and clicking the classic theme pill persisted `themeId: classic` on that doc only (other doc stayed `modern`); opening the other doc restored the active theme button to `template-btn-modern`. Test localStorage cleared afterwards.
 
 **Known limitation:** The theme pill vocabulary mismatch (workspace stores `charcoal`, editor renders `tech`/`creative`) is bridged by fallback mapping rather than a unified theme list; unifying the two vocabularies is future UI work.
+
+### December 13, 2026 - Browser-Local Monthly Usage Counter (guest quota, Supabase-free)
+
+**Change:** New `src/utils/usageLimits.ts` owns plan quotas (`PLAN_LIMITS`: free 5 / pro 30 / unlimited 100) and a browser-local monthly counter in `localStorage` (`cvbuilder3:usage:<YYYY-MM>`, UTC month key so counts reset monthly like the cloud `monthly_usage` column). App wiring:
+- `getLimitForPlan` now reads `PLAN_LIMITS` (single source; the inline copy was removed).
+- `incrementUsage` works without a Supabase user/client: guests and unconfigured builds increment the local counter; configured registered users keep the cloud write.
+- Guest tailoring now counts against the free quota (`handleTailorSuccess` no longer skips `incrementUsage` for guests); `handleBeforeTailor` blocks at the limit and shows the register modal for guests, billing modal for registered users.
+- Hydration: unconfigured builds and signed-out sessions load the local counter into `monthlyUsage`; the guest header badge shows `used / limit`; mock plan upgrade resets the local counter.
+
+**Verification:** `npm test` -> 43 tests, 43 pass, 0 fail (5 new `usageLimits` tests: limit ordering, strict quota boundary, UTC month key, corrupt-value tolerance, per-month isolation; test file added to the npm test script). `npm run build` succeeded. Browser smoke (guest): seeded `2026-12` count 5 -> header shows "Sandbox Guest Mode 5 / 5" and PDF download shows the "Registration Required" modal; seeded 2 -> badge "2 / 5". Test localStorage cleared afterwards.
+
+**Limitation:** The guest counter is per-browser localStorage (like the workspace store) and is bypassable by clearing storage — acceptable for a pre-auth sandbox; real enforcement lands with the Supabase phase.

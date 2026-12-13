@@ -215,11 +215,12 @@ Start with Phase 0 and safe, reversible Phase 1 improvements. Do not create or a
 - [ ] Apply the proposed additive migration to staging; validate ownership and relational constraints.
 - [ ] Backfill existing accounts from `users.cv_data` into one Master Profile and one initial CV document; compare source and destination payloads.
 - [ ] Preserve `users.cv_data` and `users.tailor_result` through a compatibility and rollback period.
-- [ ] Switch import, tailoring, preview, print and PDF export fully to the selected document (editor is wired; export paths still use the shared editor state).
+- [x] Switch import, tailoring, preview, print and PDF export fully to the selected document (editor state is now document-scoped, incl. per-document PDF layout and theme; see IMPLEMENTATION_LOG Dec 13).
 - [ ] Add server-side optimistic concurrency and conflict resolution for multi-device edits.
 - [ ] Add account-scoped integration and browser tests for create, switch, duplicate, rename, delete, reopen and concurrent edits.
-- [ ] Add archive/restore and section-level visibility/order after core CRUD is stable.
-- [ ] Replace the prompt-based rename/create inputs with inline forms/modals.
+- [x] Add archive/restore (done; section-level visibility/order remains future work).
+- [x] Replace the prompt-based rename/create inputs with inline forms/modals.
+- [x] Guest/free quota without Supabase: browser-local monthly usage counter (`cvbuilder3:usage:<YYYY-MM>`) enforces plan limits (see IMPLEMENTATION_LOG Dec 13).
 - [ ] Workspace storage is browser-local only: work does not currently follow a signed-in user across devices, and guest data is cleared when browser storage is cleared. This is a deliberate pre-Supabase staging state, not multi-device sync.
 
 **Current boundary:** the workspace aggregate, its pure operations, browser-local persistence and the React library/editor integration are complete and tested. The app runs without any Supabase environment (cloud auth/sync disabled cleanly). No SQL has been applied and no server data was migrated; the legacy `users.cv_data` / `users.tailor_result` autosave contract remains in force when Supabase is configured.

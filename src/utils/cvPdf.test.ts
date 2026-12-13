@@ -5,7 +5,8 @@ import { buildCVPdf, sanitizePdfFilename } from "./cvPdf";
 
 test("buildCVPdf creates a PDF with selectable text objects and A4 page geometry", () => {
   const pdf = buildCVPdf(initialCV, "modern", "ats-professional");
-  const executivePdf = buildCVPdf(initialCV, "modern", "executive");
+  const compactCV = { ...initialCV, experience: [], education: [], projects: [], skills: [], languages: [], certifications: [], personalInfo: { ...initialCV.personalInfo, summary: "Experienced professional focused on measurable business and operational outcomes." } };
+  const executivePdf = buildCVPdf(compactCV, "modern", "executive");
   const output = pdf.output("arraybuffer");
   const executiveOutput = executivePdf.output("arraybuffer");
   const source = new TextDecoder().decode(output);

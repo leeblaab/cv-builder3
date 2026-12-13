@@ -91,6 +91,7 @@ The Express AI endpoints verify Supabase access tokens for signed-in requests. A
 - Arabic support uses jsPDF's Arabic shaping and bidirectional-text handling with an embedded Noto Sans Arabic variable font. Automated tests verify Unicode font embedding, PDF parsing and page rasterization; RTL copy/paste order and mixed-direction presentation can still vary by PDF reader, so review real bilingual CVs in the target reader before release. Additional scripts are not yet covered.
 - Automated PDF tests cover font embedding, Unicode maps, page geometry and long-content pagination; they do not replace browser/PDF screenshot review.
 - The current data model stores one CV and one latest tailoring result per user.
+- Debounced autosave writes are serialized in the browser to prevent out-of-order requests from overwriting newer edits. Cross-device optimistic concurrency/version conflict resolution is not yet implemented.
 - AI tailoring is a single generation workflow; evidence mapping, per-change approval and full factual verification are planned.
 - Subscription checkout is disabled until real payment processing and server-side entitlements are implemented.
 - Live Supabase schema/RLS and production deployment configuration must be reviewed before public launch.

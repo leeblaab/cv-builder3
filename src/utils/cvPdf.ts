@@ -7,12 +7,22 @@ const MARGIN_X = 18;
 const TOP = 18;
 const BOTTOM = 18;
 const CONTENT_WIDTH = PAGE_WIDTH - MARGIN_X * 2;
+const ARABIC_SCRIPT = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
 
 type Palette = {
   accent: [number, number, number];
   muted: [number, number, number];
   text: [number, number, number];
   rule: [number, number, number];
+};
+
+type ParagraphOptions = {
+  size?: number;
+  bold?: boolean;
+  color?: [number, number, number];
+  indent?: number;
+  gap?: number;
+  maxWidth?: number;
 };
 
 const PALETTES: Record<TemplateStyle, Palette> = {
@@ -26,19 +36,47 @@ function cleanText(value: string | undefined | null): string {
   return (value ?? "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim();
 }
 
+function containsArabic(value: string): boolean {
+  return ARABIC_SCRIPT.test(value);
+}
+
+function cvContainsArabic(data: CVData): boolean {
+  return containsArabic(JSON.stringify(data));
+}
+
 export function sanitizePdfFilename(name: string, suffix = "_CV"): string {
-  const safe = cleanText(name).normalize("NFKD").replace(/[^a-z0-9]+/gi, "_").replace(/^_+|_+$/g, "");
+  const safe = cleanText(name).normalize("NFC").replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_+|_+$/g, "");
   return `${safe || "Resume"}${suffix}.pdf`;
 }
 
 /**
- * Creates a selectable-text A4 CV PDF. Layout is intentionally single-column:
- * this is the most robust baseline for ATS parsing and predictable pagination.
+ * Creates a selectable-text A4 CV PDF. Noto Sans Arabic is loaded on demand
+ * when Arabic-script content is present; Latin-only exports keep the smaller
+ * built-in Helvetica font. jsPDF's Arabic parser and BiDi support handle
+ * contextual shaping and RTL paragraph direction.
  */
-export function buildCVPdf(data: CVData, style: TemplateStyle = "modern", template: CVTemplateId = "ats-professional"): jsPDF {
+export async function buildCVPdf(
+  data: CVData,
+  style: TemplateStyle = "modern",
+  template: CVTemplateId = "ats-professional"
+): Promise<jsPDF> {
   const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
   const palette = PALETTES[style] ?? PALETTES.modern;
-  let y = TOP;
+  const hasArabic = cvContainsArabic(data);
+  let fontFamily = "helvetica";
+
+  if (hasArabic) {
+    const { default: notoSansArabicBase64 } = await import("../assets/notoSansArabicBase64");
+    pdf.addFileToVFS("NotoSansArabic.ttf", notoSansArabicBase64);
+    pdf.addFont("NotoSansArabic.ttf", "NotoSansArabic", "normal");
+    // Register the same embedded face for bold requests. The variable font's
+    // default instance is used consistently; no synthetic missing-font fallback.
+    pdf.addFont("NotoSansArabic.ttf", "NotoSansArabic", "bold");
+    fontFamily = "NotoSansArabic";
+    pdf.setLanguage("ar");
+  }
+
+  let y = template === "executive" ? 51 : TOP;
   let page = 1;
 
   const addPage = () => {
@@ -52,29 +90,51 @@ export function buildCVPdf(data: CVData, style: TemplateStyle = "modern", templa
   };
 
   const wrapped = (value: string, fontSize: number, maxWidth = CONTENT_WIDTH) => {
+    pdf.setFont(fontFamily, "normal");
     pdf.setFontSize(fontSize);
     return pdf.splitTextToSize(cleanText(value), maxWidth) as string[];
   };
 
-  const writeParagraph = (value: string, options: { size?: number; bold?: boolean; color?: [number, number, number]; indent?: number; gap?: number } = {}) => {
+  const writeParagraph = (value: string, options: ParagraphOptions = {}) => {
     const text = cleanText(value);
     if (!text) return;
     const size = options.size ?? (template === "executive" ? 9.8 : 9.5);
     const indent = options.indent ?? 0;
-    const lines = wrapped(text, size, CONTENT_WIDTH - indent);
+    const lines = wrapped(text, size, options.maxWidth ?? CONTENT_WIDTH - indent);
     const lineHeight = size * 0.42;
-    ensureSpace(lines.length * lineHeight + (options.gap ?? 1));
-    pdf.setFont("helvetica", options.bold ? "bold" : "normal");
-    pdf.setFontSize(size);
-    pdf.setTextColor(...(options.color ?? palette.text));
-    pdf.text(lines, MARGIN_X + indent, y, { lineHeightFactor: 1.25 });
-    y += lines.length * lineHeight + (options.gap ?? 1);
+    const gap = options.gap ?? 1;
+    const rtl = containsArabic(text);
+    let lineIndex = 0;
+
+    while (lineIndex < lines.length) {
+      let availableLines = Math.floor((PAGE_HEIGHT - BOTTOM - y - gap) / lineHeight);
+      if (availableLines < 1) {
+        addPage();
+        availableLines = Math.floor((PAGE_HEIGHT - BOTTOM - y - gap) / lineHeight);
+      }
+      const chunk = lines.slice(lineIndex, lineIndex + Math.max(1, availableLines));
+      pdf.setFont(fontFamily, options.bold ? "bold" : "normal");
+      pdf.setFontSize(size);
+      pdf.setTextColor(...(options.color ?? palette.text));
+      pdf.setR2L(rtl);
+      const x = rtl ? PAGE_WIDTH - MARGIN_X : MARGIN_X + indent;
+      pdf.text(chunk, x, y, {
+        align: rtl ? "right" : "left",
+        lineHeightFactor: 1.25,
+      });
+      pdf.setR2L(false);
+      y += chunk.length * lineHeight;
+      lineIndex += chunk.length;
+      if (lineIndex < lines.length) addPage();
+    }
+    y += gap;
   };
 
   const sectionHeading = (heading: string) => {
     ensureSpace(template === "executive" ? 15 : 13);
     y += template === "executive" ? 4 : 3;
-    pdf.setFont("helvetica", "bold");
+    pdf.setR2L(false);
+    pdf.setFont(fontFamily, "bold");
     pdf.setFontSize(template === "executive" ? 11 : 10);
     pdf.setTextColor(...palette.accent);
     pdf.text(heading.toUpperCase(), MARGIN_X, y);
@@ -86,16 +146,22 @@ export function buildCVPdf(data: CVData, style: TemplateStyle = "modern", templa
   };
 
   const entryHeading = (left: string, right = "") => {
-    const rightWidth = right ? pdf.getTextWidth(right) : 0;
+    if (containsArabic(left)) {
+      writeParagraph(left, { size: template === "executive" ? 10 : 9.5, bold: true, gap: 0.5 });
+      if (right) writeParagraph(right, { size: 8, color: palette.muted, gap: 1 });
+      return;
+    }
+    const rightWidth = right ? (pdf.setFont(fontFamily, "normal"), pdf.setFontSize(8), pdf.getTextWidth(right)) : 0;
     const maxLeft = CONTENT_WIDTH - (right ? rightWidth + 5 : 0);
     const lines = wrapped(left, 9.5, maxLeft);
     ensureSpace(Math.max(5, lines.length * 4.2) + 1);
-    pdf.setFont("helvetica", "bold");
+    pdf.setR2L(false);
+    pdf.setFont(fontFamily, "bold");
     pdf.setFontSize(template === "executive" ? 10 : 9.5);
     pdf.setTextColor(...palette.text);
     pdf.text(lines, MARGIN_X, y);
     if (right) {
-      pdf.setFont("helvetica", "normal");
+      pdf.setFont(fontFamily, "normal");
       pdf.setFontSize(8);
       pdf.setTextColor(...palette.muted);
       pdf.text(right, PAGE_WIDTH - MARGIN_X, y, { align: "right" });
@@ -104,11 +170,9 @@ export function buildCVPdf(data: CVData, style: TemplateStyle = "modern", templa
   };
 
   const entryMeta = (value: string) => {
-    if (!cleanText(value)) return;
-    writeParagraph(value, { size: 8.5, color: palette.muted, gap: 0.8 });
+    if (cleanText(value)) writeParagraph(value, { size: 8.5, color: palette.muted, gap: 0.8 });
   };
 
-  // ATS uses a conventional left-aligned masthead; Executive uses a centered accent masthead.
   const name = cleanText(data.personalInfo?.fullName) || "Your Name";
   const contacts = [
     data.personalInfo?.email,
@@ -120,34 +184,40 @@ export function buildCVPdf(data: CVData, style: TemplateStyle = "modern", templa
   if (template === "executive") {
     pdf.setFillColor(...palette.accent);
     pdf.rect(0, 0, PAGE_WIDTH, 42, "F");
-    pdf.setFont("helvetica", "bold");
+    pdf.setFont(fontFamily, "bold");
     pdf.setFontSize(23);
     pdf.setTextColor(255, 255, 255);
     const nameLines = wrapped(name, 23, CONTENT_WIDTH);
+    pdf.setR2L(containsArabic(name));
     pdf.text(nameLines, PAGE_WIDTH / 2, 17, { align: "center" });
+    pdf.setR2L(false);
     if (contacts.length) {
-      pdf.setFont("helvetica", "normal");
+      const contactText = contacts.join("  |  ");
+      pdf.setFont(fontFamily, "normal");
       pdf.setFontSize(8);
       pdf.setTextColor(245, 248, 248);
-      const contactLines = pdf.splitTextToSize(contacts.join("  |  "), CONTENT_WIDTH);
+      const contactLines = pdf.splitTextToSize(contactText, CONTENT_WIDTH);
+      pdf.setR2L(containsArabic(contactText));
       pdf.text(contactLines, PAGE_WIDTH / 2, 27, { align: "center", lineHeightFactor: 1.25 });
+      pdf.setR2L(false);
     }
-    y = 51;
   } else {
-    pdf.setFont("helvetica", "bold");
+    pdf.setFont(fontFamily, "bold");
     pdf.setFontSize(22);
     pdf.setTextColor(...palette.text);
     const nameLines = wrapped(name, 22, CONTENT_WIDTH);
-    pdf.text(nameLines, MARGIN_X, y + 7);
+    pdf.setR2L(containsArabic(name));
+    pdf.text(nameLines, containsArabic(name) ? PAGE_WIDTH - MARGIN_X : MARGIN_X, y + 7, {
+      align: containsArabic(name) ? "right" : "left",
+    });
+    pdf.setR2L(false);
     y += nameLines.length * 9 + 1;
     if (contacts.length) {
       writeParagraph(contacts.join("  |  "), { size: 8.5, color: palette.muted, gap: 2 });
     }
   }
 
-  if (cleanText(data.personalInfo?.summary)) {
-    writeParagraph(data.personalInfo.summary, { size: 9.5, gap: 2 });
-  }
+  if (cleanText(data.personalInfo?.summary)) writeParagraph(data.personalInfo.summary, { size: 9.5, gap: 2 });
 
   if (data.experience?.length) {
     sectionHeading("Professional Experience");
@@ -202,10 +272,10 @@ export function buildCVPdf(data: CVData, style: TemplateStyle = "modern", templa
     writeParagraph(data.languages.join("  •  "), { size: 8.8, gap: 1 });
   }
 
-  // Page numbers are added after pagination so every page has a consistent footer.
   for (let index = 1; index <= page; index += 1) {
     pdf.setPage(index);
-    pdf.setFont("helvetica", "normal");
+    pdf.setR2L(false);
+    pdf.setFont(fontFamily, "normal");
     pdf.setFontSize(7.5);
     pdf.setTextColor(...palette.muted);
     pdf.text(`${index} / ${page}`, PAGE_WIDTH - MARGIN_X, PAGE_HEIGHT - 8, { align: "right" });

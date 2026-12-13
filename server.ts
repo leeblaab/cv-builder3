@@ -5,6 +5,7 @@ import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Type } from "@google/genai";
 import mammoth from "mammoth";
 import rateLimit from "express-rate-limit";
+import { parseCVData, parseTailoredCVResult } from "./src/utils/cvValidation";
 
 // Polyfill DOMMatrix for pdf-parse with type definitions
 declare global {
@@ -193,6 +194,10 @@ app.post("/api/parse-cv", async (req, res) => {
       res.status(400).json({ error: "The provided text is too short. Please paste a complete CV." });
       return;
     }
+    if (text.length > 50000) {
+      res.status(413).json({ error: "The pasted CV is too large. Please keep it under 50,000 characters." });
+      return;
+    }
 
     const prompt = `You are an expert ATS (Applicant Tracking System) parser. Parse the following raw CV/Resume text and structure it into a perfect, complete JSON payload conforming to the requested schema. Extrapolate missing short details like IDs, or leave optional fields empty where not available. Do not invent fake work histories, but do represent the provided details with professional, high-standard prose and structure.
 
@@ -212,7 +217,7 @@ ${text}
       },
     });
 
-    const parsedData = JSON.parse(response.text?.trim() || "{}");
+    const parsedData = parseCVData(JSON.parse(response.text?.trim() || "{}"));
     res.json(parsedData);
   } catch (error: any) {
     console.error("Error parsing CV:", error);
@@ -230,6 +235,10 @@ app.post("/api/parse-cv-file", async (req, res) => {
     const { fileData, fileName, mimeType } = req.body;
     if (!fileData || typeof fileData !== "string") {
       res.status(400).json({ error: "Please upload a valid file." });
+      return;
+    }
+    if (fileData.length > 8_000_000) {
+      res.status(413).json({ error: "The uploaded file is too large. Please use a file smaller than 6 MB." });
       return;
     }
 
@@ -291,7 +300,7 @@ ${extractedText}
       },
     });
 
-    const parsedData = JSON.parse(response.text?.trim() || "{}");
+    const parsedData = parseCVData(JSON.parse(response.text?.trim() || "{}"));
     res.json(parsedData);
   } catch (error: any) {
     console.error("Error parsing CV file:", error);
@@ -306,13 +315,27 @@ ${extractedText}
 // Tailor an existing CV to a job description
 app.post("/api/tailor-cv", async (req, res) => {
   try {
-    const { cvData, jobDescription } = req.body;
-    if (!cvData || !jobDescription) {
-      res.status(400).json({ error: "Please provide both your CV and a job description." });
+    const { cvData, jobDescription } = req.body ?? {};
+    if (!cvData || typeof jobDescription !== "string") {
+      res.status(400).json({ error: "Please provide valid CV data and a job description." });
       return;
     }
     if (jobDescription.trim().length < 30) {
       res.status(400).json({ error: "The job description is too short. Please paste a complete job posting." });
+      return;
+    }
+    if (jobDescription.length > 50000) {
+      res.status(413).json({ error: "The job description is too large. Please keep it under 50,000 characters." });
+      return;
+    }
+
+    let validatedCVData;
+    try {
+      validatedCVData = parseCVData(cvData);
+    } catch (validationError) {
+      res.status(400).json({
+        error: validationError instanceof Error ? validationError.message : "The supplied CV data is invalid."
+      });
       return;
     }
 
@@ -320,7 +343,8 @@ app.post("/api/tailor-cv", async (req, res) => {
 
 FACTUAL INTEGRITY RULES:
 1. Do NOT invent fake jobs, degrees, or years. Keep the original companies, roles, and dates intact.
-2. You CAN reframe descriptions, re-order bullet points, rewrite summary statements, highlight relevant skills, and describe achievements with keywords that match the Job Description.
+2. You CAN reframe descriptions, re-order bullet points, rewrite summary statements and highlight skills only when supported by the candidate's supplied history.
+3. NEVER invent or estimate metrics, revenue, savings, team sizes, production volumes, certifications, tools, responsibilities or outcomes. If a stronger achievement needs missing evidence, leave it out and flag the gap instead.
 
 TAILORING WORK:
 1. Rewrite the Personal Info Summary to echo keywords and key focus areas requested in the JD.
@@ -329,7 +353,7 @@ TAILORING WORK:
 4. Prepare a crisp tailoring analysis report including a Match Score, matching keywords, missing keywords, a summary of what you changed, and high-quality interview preparation tips.
 
 Candidate CV Data:
-${JSON.stringify(cvData, null, 2)}
+${JSON.stringify(validatedCVData, null, 2)}
 
 Target Job Description:
 """
@@ -347,7 +371,7 @@ ${jobDescription}
       },
     });
 
-    const tailoredData = JSON.parse(response.text?.trim() || "{}");
+    const tailoredData = parseTailoredCVResult(JSON.parse(response.text?.trim() || "{}"));
     res.json(tailoredData);
   } catch (error: any) {
     console.error("Error tailoring CV:", error);

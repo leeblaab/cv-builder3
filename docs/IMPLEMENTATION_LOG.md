@@ -160,3 +160,11 @@ Owner direction for this session: set Supabase aside and implement everything po
 - Inline rename/create forms.
 - Archive/restore for documents.
 - CI investigation of the tsc 5.8.3 crash (toolchain pin).
+
+### December 13, 2026 - Guest-Smoke-Verified Fixes: Editor Mirror + Export Filename
+
+**Fix - Editor keystrokes not mirroring (found by live smoke test):** `scheduleWorkspaceDocSync` was gating on `currentUserId`, which is `null` in guest mode, so editor edits to an active workspace document were never persisted locally. The gate now mirrors the autosave rule: no sync while signed in but Supabase is unconfigured; guest mode syncs to the local `guest` workspace.
+
+**Fix - Document-aware PDF export filename:** `handleDownloadPDF` now prefers the active document's title (via `sanitizePdfFilename`) and falls back to the candidate's full name, so exports from a multi-CV library produce distinguishable files (`Company_A_Chosen_Job_CV.pdf`-style rather than every file named after the person). Master-edit exports keep name-based filenames. `Print` remains title-based via `document.title`.
+
+**Verification:** `npm test` -> 35 tests, 35 pass, 0 fail. `npm run build` succeeded. Live guest-mode smoke tests on the local dev server confirmed: typing in the editor bumps the active document to v2 in `localStorage` (`cvbuilder3:workspace:guest`) while the master stays v1; library reload restores documents after a full page reload; the library panel renders correctly after the fix. Test localStorage keys were cleared after each test run.

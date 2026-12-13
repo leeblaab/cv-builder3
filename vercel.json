@@ -1,11 +1,21 @@
 {
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "framework": null,
   "functions": {
-    "api/server.ts": { "maxDuration": 60, "includeFiles": "dist/server.cjs" }
+    "api/server.ts": {
+      "maxDuration": 60,
+      "includeFiles": "dist/server.cjs"
+    }
   },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/server" },
-    { "source": "/((?!api/|assets/|favicon|.*\\.[a-z0-9]+$).*)", "destination": "/index.html" }
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/server"
+    },
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
   ]
 }

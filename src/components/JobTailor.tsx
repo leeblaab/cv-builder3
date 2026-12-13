@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Sparkles, Loader2, ArrowRight, ShieldCheck, AlertCircle, Bookmark, CheckCircle, Lightbulb } from "lucide-react";
 import { CVData, TailoredCVResult } from "../types";
 import { parseTailoredCVResult } from "../utils/cvValidation";
+import { getApiRequestHeaders } from "../utils/apiRequest";
 
 interface JobTailorProps {
   cvData: CVData;
@@ -47,7 +48,7 @@ export default function JobTailor({ cvData, onTailoringComplete, sampleJob, onBe
     try {
       const response = await fetch("/api/tailor-cv", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: await getApiRequestHeaders(),
         body: JSON.stringify({ cvData, jobDescription }),
       });
 

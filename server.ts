@@ -185,7 +185,7 @@ const tailoredCVResultSchema = {
 // Parse raw resume text into structured CVData
 app.post("/api/parse-cv", async (req, res) => {
   try {
-    const { text } = req.body;
+    const { text } = req.body ?? {};
     if (!text || typeof text !== "string") {
       res.status(400).json({ error: "Please provide the CV text to parse." });
       return;
@@ -232,7 +232,7 @@ ${text}
 // Parse PDF, DOCX, Word, or TXT file into structured CVData
 app.post("/api/parse-cv-file", async (req, res) => {
   try {
-    const { fileData, fileName, mimeType } = req.body;
+    const { fileData, fileName, mimeType } = req.body ?? {};
     if (!fileData || typeof fileData !== "string") {
       res.status(400).json({ error: "Please upload a valid file." });
       return;

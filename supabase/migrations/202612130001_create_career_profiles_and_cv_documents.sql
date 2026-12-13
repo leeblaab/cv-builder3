@@ -47,6 +47,11 @@ create index if not exists cv_documents_profile_idx
 alter table public.career_profiles enable row level security;
 alter table public.cv_documents enable row level security;
 
+-- Only authenticated users may access these tables; RLS still limits rows to owners.
+revoke all on table public.career_profiles, public.cv_documents from anon;
+grant select, insert, update, delete on table public.career_profiles, public.cv_documents to authenticated;
+grant all on table public.career_profiles, public.cv_documents to service_role;
+
 drop policy if exists "career_profiles_select_own" on public.career_profiles;
 create policy "career_profiles_select_own"
   on public.career_profiles for select

@@ -60,7 +60,9 @@ test("Arabic CV content embeds Noto Sans Arabic and uses a Unicode PDF font", as
     assert.ok(normalizedText.includes("ved.arevirxela//:sptth"), "RTL contact text should retain the URL glyphs in the PDF Unicode map");
     const rendered = await parser.getScreenshot({ scale: 1 });
     assert.ok(rendered.pages.length >= 1, "PDF renderer should produce a page image");
-    assert.ok(rendered.pages[0].data?.startsWith("data:image/png;base64,"), "rendered page should be a PNG image");
+    const png = rendered.pages[0].data as Uint8Array;
+    assert.ok(png instanceof Uint8Array, "rendered page should expose PNG bytes");
+    assert.deepEqual(Array.from(png.slice(0, 8)), [137, 80, 78, 71, 13, 10, 26, 10], "rendered page should have a valid PNG signature");
   } finally {
     await parser.destroy();
   }

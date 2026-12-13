@@ -68,3 +68,31 @@ export interface TailoredCVResult {
 }
 
 export type TemplateStyle = 'classic' | 'modern' | 'tech' | 'creative';
+
+export type CVTemplateId = "ats-professional" | "executive";
+export type CVThemeId = "classic" | "modern" | "charcoal";
+
+export interface MasterCareerProfile {
+  id: string;
+  userId: string;
+  title: string;
+  profileData: CVData;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CVDocument {
+  id: string;
+  userId: string;
+  profileId: string;
+  title: string;
+  targetRole: string;
+  cvData: CVData;
+  templateId: CVTemplateId;
+  themeId: CVThemeId;
+  sourceProfileVersion: number;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}

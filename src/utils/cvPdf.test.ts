@@ -56,6 +56,9 @@ test("Arabic CV content embeds Noto Sans Arabic and uses a Unicode PDF font", as
     const normalizedText = extracted.text.normalize("NFKC");
     assert.ok(normalizedText.includes("ياسر"), "Arabic names should remain extractable as Unicode text");
     assert.ok(normalizedText.includes("مدير إنتاج"), "Arabic job titles should remain extractable as Unicode text");
+    const rendered = await parser.getScreenshot({ scale: 1 });
+    assert.ok(rendered.pages.length >= 1, "PDF renderer should produce a page image");
+    assert.ok(rendered.pages[0].data?.startsWith("data:image/png;base64,"), "rendered page should be a PNG image");
   } finally {
     await parser.destroy();
   }

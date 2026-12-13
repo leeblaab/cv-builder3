@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { initialCV } from "../initialCV";
 import { buildCVPdf, sanitizePdfFilename } from "./cvPdf";
 
-test("buildCVPdf creates a PDF with selectable text objects and A4 page geometry", () => {
-  const pdf = buildCVPdf(initialCV, "modern", "ats-professional");
+test("buildCVPdf creates selectable-text A4 PDFs for both layouts", async () => {
+  const pdf = await buildCVPdf(initialCV, "modern", "ats-professional");
   const compactCV = { ...initialCV, experience: [], education: [], projects: [], skills: [], languages: [], certifications: [], personalInfo: { ...initialCV.personalInfo, summary: "Experienced professional focused on measurable business and operational outcomes." } };
-  const executivePdf = buildCVPdf(compactCV, "modern", "executive");
+  const executivePdf = await buildCVPdf(compactCV, "modern", "executive");
   const output = pdf.output("arraybuffer");
   const executiveOutput = executivePdf.output("arraybuffer");
   const source = new TextDecoder().decode(output);
@@ -16,10 +16,51 @@ test("buildCVPdf creates a PDF with selectable text objects and A4 page geometry
   assert.ok(source.includes("/Type /Page"), "output should contain at least one page");
   assert.ok(source.includes("/Type /Font"), "output should use PDF font resources");
   assert.ok(executiveOutput.byteLength > 1000, "Executive layout should produce a populated PDF");
-  assert.equal(executivePdf.getNumberOfPages(), 1, "sample CV should fit on one Executive page");
+  assert.equal(executivePdf.getNumberOfPages(), 1, "compact sample CV should fit on one Executive page");
 });
 
-test("buildCVPdf paginates long CV content across multiple A4 pages", () => {
+test("Arabic CV content embeds Noto Sans Arabic and uses a Unicode PDF font", async () => {
+  const arabicCV = {
+    ...initialCV,
+    personalInfo: {
+      ...initialCV.personalInfo,
+      fullName: "ياسر عوضين",
+      location: "أبوظبي، الإمارات العربية المتحدة",
+      summary: "مهندس ميكانيكي بخبرة في إنتاج مصانع الصلب وتطوير العمليات والتدريب الصناعي.",
+    },
+    experience: [{
+      ...initialCV.experience[0],
+      company: "شركة صناعات الصلب",
+      position: "مدير إنتاج",
+      description: "قيادة عمليات الدرفلة وتحسين الإنتاجية والجودة والسلامة وتطوير مهارات فرق التشغيل.",
+    }],
+    languages: ["العربية - اللغة الأم", "الإنجليزية - متقدم"],
+  };
+  const pdf = await buildCVPdf(arabicCV, "modern", "ats-professional");
+  const source = new TextDecoder("latin1").decode(pdf.output("arraybuffer"));
+
+  assert.ok(source.includes("NotoSansArabic"), "Arabic export should register the embedded Noto font");
+  assert.ok(source.includes("/FontFile2"), "Arabic export should embed the TrueType font program");
+  assert.ok(source.includes("/ToUnicode"), "Arabic export should include a Unicode character map");
+  assert.ok(source.includes("/Identity-H"), "Arabic export should use a Unicode CID encoding");
+  assert.ok(pdf.getNumberOfPages() >= 1);
+});
+
+test("long paragraphs paginate instead of overflowing beyond the page boundary", async () => {
+  const longCV = {
+    ...initialCV,
+    experience: [{
+      ...initialCV.experience[0],
+      description: Array.from({ length: 100 }, (_, index) =>
+        `Delivered measurable operational improvement through process optimization, workforce development and cross-functional execution, milestone ${index + 1}.`
+      ).join("\n"),
+    }],
+  };
+  const pdf = await buildCVPdf(longCV, "classic", "ats-professional");
+  assert.ok(pdf.getNumberOfPages() > 2, "very long entries should flow across multiple A4 pages");
+});
+
+test("buildCVPdf paginates long CV content across multiple A4 pages", async () => {
   const longCV = {
     ...initialCV,
     experience: Array.from({ length: 18 }, (_, index) => ({
@@ -36,13 +77,14 @@ test("buildCVPdf paginates long CV content across multiple A4 pages", () => {
     })),
   };
 
-  const atsPdf = buildCVPdf(longCV, "classic", "ats-professional");
-  const executivePdf = buildCVPdf(longCV, "classic", "executive");
+  const atsPdf = await buildCVPdf(longCV, "classic", "ats-professional");
+  const executivePdf = await buildCVPdf(longCV, "classic", "executive");
   assert.ok(atsPdf.getNumberOfPages() > 1, "long ATS CVs should flow onto additional pages");
   assert.ok(executivePdf.getNumberOfPages() > 1, "long Executive CVs should flow onto additional pages");
 });
 
-test("sanitizePdfFilename removes unsafe filename characters", () => {
+test("sanitizePdfFilename preserves Unicode names and removes unsafe filename characters", () => {
   assert.equal(sanitizePdfFilename("Yasser Awadein", "_Tailored_CV"), "Yasser_Awadein_Tailored_CV.pdf");
+  assert.equal(sanitizePdfFilename("ياسر عوضين", "_CV"), "ياسر_عوضين_CV.pdf");
   assert.equal(sanitizePdfFilename("  ", "_CV"), "Resume_CV.pdf");
 });

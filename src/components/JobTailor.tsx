@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Sparkles, Loader2, ArrowRight, ShieldCheck, AlertCircle, Bookmark, CheckCircle, Lightbulb } from "lucide-react";
 import { CVData, TailoredCVResult } from "../types";
+import { parseTailoredCVResult } from "../utils/cvValidation";
 
 interface JobTailorProps {
   cvData: CVData;
@@ -55,7 +56,7 @@ export default function JobTailor({ cvData, onTailoringComplete, sampleJob, onBe
         throw new Error(errData.error || "Failed to tailor your resume. Please check your credentials.");
       }
 
-      const result: TailoredCVResult = await response.json();
+      const result = parseTailoredCVResult(await response.json());
       onTailoringComplete(result);
     } catch (err: any) {
       console.error(err);
@@ -75,7 +76,7 @@ export default function JobTailor({ cvData, onTailoringComplete, sampleJob, onBe
         </span>
         <h2 className="text-2xl font-black text-gray-900 tracking-tight mt-3">Tailor CV to Job Description</h2>
         <p className="text-gray-500 mt-2 text-sm">
-          Paste the job description of your target role. Gemini will intelligently rewrite your resume summaries, reframe accomplishments, highlight skills, and boost your ATS score.
+          Paste the job description of your target role. Gemini will suggest clearer wording and highlight relevant experience and keywords. Review every suggestion before using it; alignment feedback is not a guarantee of passing an ATS.
         </p>
       </div>
 
@@ -107,7 +108,7 @@ export default function JobTailor({ cvData, onTailoringComplete, sampleJob, onBe
         <div className="flex flex-col sm:flex-row gap-4 items-center justify-between pt-2">
           <div className="flex items-center gap-2 text-xs text-gray-500">
             <ShieldCheck className="w-4 h-4 text-emerald-500" />
-            <span>Factual Integrity: Original companies, dates, and roles are fully preserved.</span>
+            <span>Review AI suggestions against your original experience before accepting them.</span>
           </div>
 
           <button
@@ -154,7 +155,7 @@ export default function JobTailor({ cvData, onTailoringComplete, sampleJob, onBe
               />
             </div>
             <p className="text-xs text-gray-400 mt-4 leading-relaxed">
-              Gemini is aligning descriptions, updating ATS keywords, and formulating interview advice.
+              Gemini is preparing suggestions and job-description alignment insights. Review the result before using it.
             </p>
           </div>
         </div>

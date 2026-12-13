@@ -294,7 +294,7 @@ app.post("/api/parse-cv-file", aiAccessGuard, async (req, res) => {
       res.status(400).json({ error: "Please upload a valid file." });
       return;
     }
-    if (fileData.length > 8_000_000) {
+    if (fileData.length > 8_400_000) {
       res.status(413).json({ error: "The uploaded file is too large. Please use a file smaller than 6 MB." });
       return;
     }

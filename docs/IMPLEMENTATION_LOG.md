@@ -77,3 +77,13 @@
 - Extended PDF tests to cover both layouts, sample one-page output and long-CV pagination.
 - The selector currently controls PDF export only; the on-screen HTML preview remains the legacy four-style preview and is not yet a live representation of either PDF layout.
 - Both templates still use built-in Helvetica; embedded font coverage, Arabic shaping, advanced section keep-together rules and visual regression checks remain outstanding.
+
+### 2026-12-13 — Live preview aligned with PDF layout
+
+- Added a dedicated document-style preview that follows the selected **ATS Professional** or **Executive** layout rather than the legacy three-column preview.
+- The preview now uses the same theme palette selection as PDF export; theme controls appearance while the layout selector controls document structure.
+- ATS Professional preview uses a conventional left-aligned masthead and single-column content flow.
+- Executive preview uses a centered identity masthead with the selected theme accent, followed by the same single-column content order as its PDF counterpart.
+- Aligned visible content details with the PDF renderer, including current-role dates displayed as “Present”, education, skills, projects, certifications and languages.
+- The existing legacy CVPreview component is retained in the repository but is no longer used by the main workspace preview.
+- Verification still required: CI type-check/build and manual visual comparison of both layouts against generated PDFs at desktop and mobile widths. This is a structural preview alignment, not a pixel-identical PDF renderer; browser pagination and exact line wrapping can differ from jsPDF.

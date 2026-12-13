@@ -41,7 +41,7 @@ declare global {
 // Use dynamic import for pdf-parse
 import { createRequire } from "module";
 const require = createRequire(import.meta.url);
-const pdf = require("pdf-parse");
+const { PDFParse } = require("pdf-parse");
 
 dotenv.config();
 
@@ -309,8 +309,13 @@ app.post("/api/parse-cv-file", aiAccessGuard, async (req, res) => {
 
     if (isPDF) {
       try {
-        const parsedPdf = await pdf(buffer);
-        extractedText = parsedPdf.text;
+        const parser = new PDFParse({ data: buffer });
+        try {
+          const parsedPdf = await parser.getText();
+          extractedText = parsedPdf.text;
+        } finally {
+          await parser.destroy();
+        }
       } catch (pdfErr: any) {
         console.error("PDF Parsing Error detail:", pdfErr);
         res.status(400).json({ 

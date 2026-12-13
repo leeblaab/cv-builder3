@@ -95,6 +95,8 @@ export interface CVDocument {
   version: number;
   createdAt: string;
   updatedAt: string;
+  /** Soft-archive: hidden from the main grid, restorable, never hard-deleted by archiving. */
+  archivedAt?: string | null;
 }
 
 export interface CVWorkspace {

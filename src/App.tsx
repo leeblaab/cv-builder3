@@ -21,6 +21,8 @@ import {
   duplicateWorkspaceDocument,
   renameWorkspaceDocument,
   deleteWorkspaceDocument,
+  archiveWorkspaceDocument,
+  restoreWorkspaceDocument,
   setActiveWorkspaceDocument,
   updateWorkspaceMasterProfile,
 } from "./utils/cvWorkspace";
@@ -325,6 +327,20 @@ export default function App() {
       setPdfTemplate(reopened.templateId);
       setPreviewStyle(documentThemeStyle(reopened));
     }
+  };
+
+  const handleArchiveDocument = (documentId: string) => {
+    if (!workspace) return;
+    const next = archiveWorkspaceDocument(workspace, documentId);
+    setWorkspace(next);
+    if (!next.activeDocumentId) {
+      setWorkspaceView("library");
+    }
+  };
+
+  const handleRestoreDocument = (documentId: string) => {
+    if (!workspace) return;
+    setWorkspace(restoreWorkspaceDocument(workspace, documentId));
   };
 
   const handleEditMaster = () => {
@@ -733,6 +749,8 @@ export default function App() {
                     onDuplicate={handleDuplicateDocument}
                     onRename={handleRenameDocument}
                     onDelete={handleDeleteDocument}
+                    onArchive={handleArchiveDocument}
+                    onRestore={handleRestoreDocument}
                     onEditMaster={handleEditMaster}
                   />
                 ) : (

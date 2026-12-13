@@ -83,13 +83,14 @@ export function parseStoredWorkspace(raw: unknown): CVWorkspace | null {
       version: asVersion(doc.version),
       createdAt: asIsoDate(doc.createdAt, new Date().toISOString()),
       updatedAt: asIsoDate(doc.updatedAt, new Date().toISOString()),
+      ...(typeof doc.archivedAt === "string" ? { archivedAt: doc.archivedAt } : {}),
     });
   }
 
   const activeDocumentId =
-    typeof raw.activeDocumentId === "string" && documents.some((doc) => doc.id === raw.activeDocumentId)
+    typeof raw.activeDocumentId === "string" && documents.some((doc) => doc.id === raw.activeDocumentId && !doc.archivedAt)
       ? raw.activeDocumentId
-      : documents[0]?.id ?? null;
+      : documents.find((doc) => !doc.archivedAt)?.id ?? null;
 
   return { masterProfile, documents, activeDocumentId };
 }

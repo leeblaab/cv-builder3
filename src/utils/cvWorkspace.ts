@@ -72,6 +72,27 @@ export function setActiveWorkspaceDocument(workspace: CVWorkspace, documentId: s
   if (!workspace.documents.some((document) => document.id === documentId)) throw new Error("The CV document could not be found.");
   return { ...workspace, activeDocumentId: documentId };
 }
+/** Soft-archive: stamps archivedAt, clears activeDocumentId if it was active. */
+export function archiveWorkspaceDocument(workspace: CVWorkspace, documentId: string, timestamp = new Date().toISOString()): CVWorkspace {
+  const document = workspace.documents.find((item) => item.id === documentId);
+  if (!document) throw new Error("The CV document could not be found.");
+  if (document.archivedAt) return workspace;
+  const documents = workspace.documents.map((item) =>
+    item.id === documentId ? { ...item, archivedAt: timestamp } : item
+  );
+  const activeDocumentId = workspace.activeDocumentId === documentId ? null : workspace.activeDocumentId;
+  return { ...workspace, documents, activeDocumentId };
+}
+/** Restore clears archivedAt; version is untouched (archive is not an edit). */
+export function restoreWorkspaceDocument(workspace: CVWorkspace, documentId: string): CVWorkspace {
+  const document = workspace.documents.find((item) => item.id === documentId);
+  if (!document) throw new Error("The CV document could not be found.");
+  if (!document.archivedAt) return workspace;
+  const documents = workspace.documents.map((item) =>
+    item.id === documentId ? { ...item, archivedAt: null } : item
+  );
+  return { ...workspace, documents };
+}
 export function deleteWorkspaceDocument(workspace: CVWorkspace, documentId: string): CVWorkspace {
   if (!workspace.documents.some((document) => document.id === documentId)) throw new Error("The CV document could not be found.");
   const documents = workspace.documents.filter((document) => document.id !== documentId);

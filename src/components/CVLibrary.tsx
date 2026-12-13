@@ -1,5 +1,5 @@
 import React from "react";
-import { Copy, Trash2, Pencil, Star, FileText, Briefcase } from "lucide-react";
+import { Copy, Trash2, Pencil, Star, FileText, Briefcase, Archive, ArchiveRestore } from "lucide-react";
 import { CVDocument, CVWorkspace } from "../types";
 
 interface CVLibraryProps {
@@ -9,6 +9,8 @@ interface CVLibraryProps {
   onDuplicate: (documentId: string) => void;
   onRename: (documentId: string, title: string) => void;
   onDelete: (documentId: string) => void;
+  onArchive: (documentId: string) => void;
+  onRestore: (documentId: string) => void;
   onEditMaster: () => void;
 }
 
@@ -26,6 +28,8 @@ export default function CVLibrary({
   onDuplicate,
   onRename,
   onDelete,
+  onArchive,
+  onRestore,
   onEditMaster,
 }: CVLibraryProps) {
   const [editingId, setEditingId] = React.useState<string | null>(null);
@@ -35,9 +39,13 @@ export default function CVLibrary({
   const [createForm, setCreateForm] = React.useState({ title: "", targetRole: "" });
   const [createError, setCreateError] = React.useState<string | null>(null);
 
+  const [showArchived, setShowArchived] = React.useState(false);
+
   const master = workspace.masterProfile;
   const experienceCount = master.profileData.experience.length;
   const skillsCount = master.profileData.skills.reduce((sum, cat) => sum + cat.skills.length, 0);
+  const activeDocs = workspace.documents.filter((doc) => !doc.archivedAt);
+  const archivedDocs = workspace.documents.filter((doc) => doc.archivedAt);
 
   const startRename = (doc: CVDocument) => {
     setEditingId(doc.id);
@@ -67,6 +75,135 @@ export default function CVLibrary({
     } catch (error) {
       setCreateError(error instanceof Error ? error.message : "Could not create the document.");
     }
+  };
+
+  const renderCard = (doc: CVDocument, archived: boolean) => {
+    const isActive = doc.id === workspace.activeDocumentId;
+    return (
+      <div
+        key={doc.id}
+        className={`rounded-2xl border p-4 flex flex-col gap-3 transition ${
+          isActive
+            ? "border-emerald-300 bg-emerald-50/40 shadow-xs"
+            : archived
+              ? "border-gray-100 bg-gray-50/60"
+              : "border-gray-100 bg-white"
+        }`}
+        id={`library-card-${doc.id}`}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            {editingId === doc.id ? (
+              <div className="space-y-1.5">
+                <input
+                  value={draftTitle}
+                  onChange={(event) => setDraftTitle(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") commitRename(doc);
+                    if (event.key === "Escape") setEditingId(null);
+                  }}
+                  autoFocus
+                  maxLength={120}
+                  className="w-full rounded-lg border border-gray-200 px-2.5 py-1.5 text-sm font-bold text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  aria-label="Document title"
+                />
+                {renameError && <p className="text-[11px] text-rose-600 font-semibold">{renameError}</p>}
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => commitRename(doc)} className="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer">Save</button>
+                  <button type="button" onClick={() => setEditingId(null)} className="text-[11px] font-semibold text-gray-400 hover:text-gray-600 cursor-pointer">Cancel</button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <h4 dir="auto" className={`text-sm font-black truncate ${archived ? "text-gray-500" : "text-gray-900"}`}>{doc.title}</h4>
+                {doc.targetRole && <p dir="auto" className="text-[11px] text-gray-500 mt-0.5 truncate">{doc.targetRole}</p>}
+              </>
+            )}
+          </div>
+          {isActive && !archived && (
+            <span className="flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wide text-emerald-700 bg-emerald-100 px-2 py-1 rounded-md shrink-0">
+              <Star className="w-3 h-3" /> Active
+            </span>
+          )}
+          {archived && (
+            <span className="text-[10px] font-extrabold uppercase tracking-wide text-gray-400 bg-gray-100 px-2 py-1 rounded-md shrink-0">
+              Archived
+            </span>
+          )}
+        </div>
+
+        <p className="text-[11px] text-gray-400">
+          v{doc.version} · {doc.cvData.experience.length} roles · PDF: {doc.templateId === "executive" ? "Executive" : "ATS Professional"} · updated {formatDate(doc.updatedAt)}
+        </p>
+
+        <div className="flex flex-wrap items-center gap-2 mt-auto">
+          {archived ? (
+            <button
+              type="button"
+              onClick={() => onRestore(doc.id)}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl transition cursor-pointer bg-gray-900 text-white hover:bg-gray-800"
+              id={`library-restore-${doc.id}`}
+            >
+              <ArchiveRestore className="w-3.5 h-3.5" /> Restore
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onOpenDocument(doc.id)}
+              className={`px-3 py-1.5 text-xs font-bold rounded-xl transition cursor-pointer ${
+                isActive ? "bg-emerald-600 text-white" : "bg-gray-900 text-white hover:bg-gray-800"
+              }`}
+              id={`library-open-${doc.id}`}
+            >
+              {isActive ? "In Editor" : "Open"}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => startRename(doc)}
+            className="p-1.5 text-gray-400 hover:text-gray-700 rounded-lg hover:bg-gray-100 cursor-pointer"
+            aria-label={`Rename ${doc.title}`}
+            title="Rename"
+          >
+            <Pencil className="w-3.5 h-3.5" />
+          </button>
+          {!archived && (
+            <>
+              <button
+                type="button"
+                onClick={() => onDuplicate(doc.id)}
+                className="p-1.5 text-gray-400 hover:text-gray-700 rounded-lg hover:bg-gray-100 cursor-pointer"
+                aria-label={`Duplicate ${doc.title}`}
+                title="Duplicate"
+              >
+                <Copy className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onArchive(doc.id)}
+                className="p-1.5 text-gray-400 hover:text-gray-700 rounded-lg hover:bg-gray-100 cursor-pointer"
+                aria-label={`Archive ${doc.title}`}
+                title="Archive"
+                id={`library-archive-${doc.id}`}
+              >
+                <Archive className="w-3.5 h-3.5" />
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              if (window.confirm(`Delete "${doc.title}"? This cannot be undone.`)) onDelete(doc.id);
+            }}
+            className="p-1.5 text-gray-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 cursor-pointer ml-auto"
+            aria-label={`Delete ${doc.title}`}
+            title="Delete"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -170,8 +307,8 @@ export default function CVLibrary({
         </div>
       )}
 
-      {/* Document grid */}
-      {workspace.documents.length === 0 ? (
+      {/* Active document grid */}
+      {activeDocs.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-gray-200 p-8 text-center space-y-2">
           <FileText className="w-8 h-8 text-gray-300 mx-auto" />
           <p className="text-sm font-bold text-gray-600">No CV documents yet</p>
@@ -179,102 +316,29 @@ export default function CVLibrary({
         </div>
       ) : (
         <div className="grid sm:grid-cols-2 gap-3" id="library-document-grid">
-          {workspace.documents.map((doc) => {
-            const isActive = doc.id === workspace.activeDocumentId;
-            return (
-              <div
-                key={doc.id}
-                className={`rounded-2xl border p-4 flex flex-col gap-3 transition ${
-                  isActive ? "border-emerald-300 bg-emerald-50/40 shadow-xs" : "border-gray-100 bg-white"
-                }`}
-                id={`library-card-${doc.id}`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    {editingId === doc.id ? (
-                      <div className="space-y-1.5">
-                        <input
-                          value={draftTitle}
-                          onChange={(event) => setDraftTitle(event.target.value)}
-                          onKeyDown={(event) => {
-                            if (event.key === "Enter") commitRename(doc);
-                            if (event.key === "Escape") setEditingId(null);
-                          }}
-                          autoFocus
-                          maxLength={120}
-                          className="w-full rounded-lg border border-gray-200 px-2.5 py-1.5 text-sm font-bold text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                          aria-label="Document title"
-                        />
-                        {renameError && <p className="text-[11px] text-rose-600 font-semibold">{renameError}</p>}
-                        <div className="flex gap-2">
-                          <button type="button" onClick={() => commitRename(doc)} className="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer">Save</button>
-                          <button type="button" onClick={() => setEditingId(null)} className="text-[11px] font-semibold text-gray-400 hover:text-gray-600 cursor-pointer">Cancel</button>
-                        </div>
-                      </div>
-                    ) : (
-                      <>
-                        <h4 dir="auto" className="text-sm font-black text-gray-900 truncate">{doc.title}</h4>
-                        {doc.targetRole && <p dir="auto" className="text-[11px] text-gray-500 mt-0.5 truncate">{doc.targetRole}</p>}
-                      </>
-                    )}
-                  </div>
-                  {isActive && (
-                    <span className="flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wide text-emerald-700 bg-emerald-100 px-2 py-1 rounded-md shrink-0">
-                      <Star className="w-3 h-3" /> Active
-                    </span>
-                  )}
-                </div>
+          {activeDocs.map((doc) => renderCard(doc, false))}
+        </div>
+      )}
 
-                <p className="text-[11px] text-gray-400">
-                  v{doc.version} · {doc.cvData.experience.length} roles · PDF: {doc.templateId === "executive" ? "Executive" : "ATS Professional"} · updated {formatDate(doc.updatedAt)}
-                </p>
-
-                <div className="flex flex-wrap items-center gap-2 mt-auto">
-                  <button
-                    type="button"
-                    onClick={() => onOpenDocument(doc.id)}
-                    className={`px-3 py-1.5 text-xs font-bold rounded-xl transition cursor-pointer ${
-                      isActive ? "bg-emerald-600 text-white" : "bg-gray-900 text-white hover:bg-gray-800"
-                    }`}
-                    id={`library-open-${doc.id}`}
-                  >
-                    {isActive ? "In Editor" : "Open"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => startRename(doc)}
-                    className="p-1.5 text-gray-400 hover:text-gray-700 rounded-lg hover:bg-gray-100 cursor-pointer"
-                    aria-label={`Rename ${doc.title}`}
-                    title="Rename"
-                  >
-                    <Pencil className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onDuplicate(doc.id)}
-                    className="p-1.5 text-gray-400 hover:text-gray-700 rounded-lg hover:bg-gray-100 cursor-pointer"
-                    aria-label={`Duplicate ${doc.title}`}
-                    title="Duplicate"
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (window.confirm(`Delete "${doc.title}"? This cannot be undone.`)) onDelete(doc.id);
-                    }}
-                    className="p-1.5 text-gray-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 cursor-pointer ml-auto"
-                    aria-label={`Delete ${doc.title}`}
-                    title="Delete"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+      {/* Archived documents */}
+      {archivedDocs.length > 0 && (
+        <div className="space-y-2" id="library-archived-section">
+          <button
+            type="button"
+            onClick={() => setShowArchived((open) => !open)}
+            className="flex items-center gap-2 text-xs font-bold text-gray-500 hover:text-gray-700 cursor-pointer"
+            id="library-archived-toggle"
+          >
+            <Archive className="w-3.5 h-3.5" />
+            Archived ({archivedDocs.length})
+            <span className="text-[10px]">{showArchived ? "Hide" : "Show"}</span>
+          </button>
+          {showArchived && (
+            <div className="grid sm:grid-cols-2 gap-3">{archivedDocs.map((doc) => renderCard(doc, true))}</div>
+          )}
         </div>
       )}
     </div>
   );
 }
+

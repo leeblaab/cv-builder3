@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { initialCV } from "../initialCV";
-import { createWorkspaceFromLegacy, createWorkspaceDocument, duplicateWorkspaceDocument, renameWorkspaceDocument, updateWorkspaceDocumentData, updateWorkspaceMasterProfile, setActiveWorkspaceDocument, deleteWorkspaceDocument } from "./cvWorkspace";
+import { createWorkspaceFromLegacy, createWorkspaceDocument, duplicateWorkspaceDocument, renameWorkspaceDocument, updateWorkspaceDocumentData, updateWorkspaceMasterProfile, setActiveWorkspaceDocument, archiveWorkspaceDocument, restoreWorkspaceDocument, deleteWorkspaceDocument } from "./cvWorkspace";
 function ids() { let count = 0; return (prefix: string) => `${prefix}-test-${++count}`; }
 describe("CV workspace operations", () => {
   it("creates a profile and a separate initial document", () => {
@@ -59,5 +59,31 @@ describe("CV workspace operations", () => {
     assert.throws(() => renameWorkspaceDocument(ws, "missing", "Name"), /could not be found/);
     assert.throws(() => renameWorkspaceDocument(ws, ws.documents[0].id, "  "), /title is required/);
     assert.throws(() => duplicateWorkspaceDocument(ws, "missing"), /could not be found/);
+  });
+  it("archives a document and clears the active pointer when needed", () => {
+    const base = createWorkspaceFromLegacy("user-1", initialCV, "t0", ids());
+    const ws = createWorkspaceDocument(base, { title: "Second" }, "t1", ids());
+    const secondId = ws.activeDocumentId!; // the new doc is active
+    const firstId = base.documents[0].id;
+    const archived = archiveWorkspaceDocument(ws, secondId, "t2");
+    assert.equal(archived.documents[1].archivedAt, "t2");
+    assert.equal(archived.activeDocumentId, null); // archiving the active doc leaves no selection
+    // Archiving the non-active doc keeps the active pointer.
+    const archived2 = archiveWorkspaceDocument(ws, firstId, "t3");
+    assert.equal(archived2.activeDocumentId, secondId);
+    // Archiving twice is a no-op; unknown id throws.
+    assert.equal(archiveWorkspaceDocument(archived, secondId, "t4"), archived);
+    assert.throws(() => archiveWorkspaceDocument(ws, "missing"), /could not be found/);
+  });
+  it("restores an archived document without bumping its version", () => {
+    const ws = createWorkspaceFromLegacy("user-1", initialCV, "t0", ids());
+    const docId = ws.documents[0].id;
+    const archived = archiveWorkspaceDocument(ws, docId, "t2");
+    const restored = restoreWorkspaceDocument(archived, docId);
+    assert.equal(restored.documents[0].archivedAt, null);
+    assert.equal(restored.documents[0].version, archived.documents[0].version);
+    // Restore of a live doc is a no-op; unknown id throws.
+    assert.equal(restoreWorkspaceDocument(ws, docId), ws);
+    assert.throws(() => restoreWorkspaceDocument(ws, "missing"), /could not be found/);
   });
 });

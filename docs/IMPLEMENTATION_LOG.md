@@ -67,3 +67,13 @@
 - Complete a source-level API authentication design that respects the existing guest sandbox.
 - Obtain/inspect live Supabase schema and RLS before planning migration SQL.
 - Continue safe editor/data-service improvements without changing the deployed database.
+
+### 2026-12-13 — First professional PDF template pair
+
+- Added an explicit PDF layout selector to the export controls, separate from the existing preview appearance selector.
+- Implemented **ATS Professional** as a conventional, left-aligned, single-column document with minimal decoration and a clear reading hierarchy.
+- Implemented **Executive** as a distinct premium masthead layout with centered identity/contact details, a theme-colored header band and stronger section hierarchy; body content remains selectable text and in conventional section order.
+- Both layouts use the same A4 pagination engine and support the full current CV data model.
+- Extended PDF tests to cover both layouts, sample one-page output and long-CV pagination.
+- The selector currently controls PDF export only; the on-screen HTML preview remains the legacy four-style preview and is not yet a live representation of either PDF layout.
+- Both templates still use built-in Helvetica; embedded font coverage, Arabic shaping, advanced section keep-together rules and visual regression checks remain outstanding.

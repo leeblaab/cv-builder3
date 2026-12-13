@@ -10,8 +10,11 @@ A full-stack CV builder that helps candidates create, edit, import and tailor pr
 - Import PDF, DOCX and TXT files and extract structured CV information with Gemini.
 - Import and validate structured CV JSON.
 - AI-assisted tailoring against a supplied job description.
-- Four existing preview styles: classic, modern, tech and creative.
-- Browser print and current PDF export.
+- Two selectable document layouts: ATS Professional and Executive.
+- Four independent appearance themes: classic, modern, tech and creative.
+- A live document preview that follows the selected PDF layout and theme.
+- Selectable-text A4 PDF export with multi-page pagination; Arabic-script CV content uses an embedded Noto Sans Arabic font and right-to-left text handling.
+- Browser print fallback.
 - Supabase authentication and cloud persistence for the existing single-CV account model.
 - Guest sandbox with a stricter server-side AI request limit.
 
@@ -22,7 +25,7 @@ A full-stack CV builder that helps candidates create, edit, import and tailor pr
 - Vite
 - Tailwind CSS 4
 - Lucide React
-- html2canvas and jsPDF (current image-based PDF export)
+- jsPDF for selectable-text PDF generation
 
 ### Backend
 - Express and TypeScript
@@ -84,9 +87,10 @@ The Express AI endpoints verify Supabase access tokens for signed-in requests. A
 
 ## Current product limitations
 
-- PDF export is currently image-based; selectable text and reliable multi-page pagination are planned.
+- PDF layouts are currently ATS Professional and Executive, with four separate color themes. The browser preview is structurally aligned with the PDF renderer, but exact line wrapping and pagination can differ.
+- Arabic support uses jsPDF's Arabic shaping and bidirectional-text handling with an embedded Noto Sans Arabic variable font. Complex mixed-direction content, additional scripts and real-world CVs still require manual visual validation.
+- Automated PDF tests cover font embedding, Unicode maps, page geometry and long-content pagination; they do not replace browser/PDF screenshot review.
 - The current data model stores one CV and one latest tailoring result per user.
-- Templates and themes are still combined in the existing preview style selector.
 - AI tailoring is a single generation workflow; evidence mapping, per-change approval and full factual verification are planned.
 - Subscription checkout is disabled until real payment processing and server-side entitlements are implemented.
 - Live Supabase schema/RLS and production deployment configuration must be reviewed before public launch.

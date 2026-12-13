@@ -18,6 +18,11 @@
 - Added a runtime CV data normalizer/validator for imported and AI-generated payloads.
 - Applied validation to JSON imports, parsed text/file responses and AI tailoring responses in the browser.
 - Applied the same validation at the Express API boundary for AI parser results and tailoring inputs/outputs.
+- Added Supabase bearer-token verification for signed-in AI API requests and a shared guest AI limit of five requests per hour per IP.
+- Added a shared frontend API-header helper so signed-in import/tailoring requests send the current Supabase access token.
+- Added typed Master Career Profile and independent CV Document models, plus a pure legacy-data conversion helper that creates separate copies without writing to the database.
+- Added migration-helper tests proving profile/document data isolation.
+- Updated the README to describe Supabase as the active integration and document current limitations.
 - Added input size limits for pasted CV text, job descriptions and uploaded documents.
 - Added unit tests for valid, missing and malformed CV data and tailoring responses.
 - Added a GitHub Actions workflow for type-checking, unit tests and production build.
@@ -30,12 +35,13 @@
 
 ### Verification
 - GitHub Actions run `49094641203` passed all steps (install, type-check, unit tests and build) at commit `55c35afca3c5e0f3da726bf780c33e1a099625cb`.
-- A newer workflow run was triggered for the subsequent foundation changes; its result must be checked before treating the latest head as verified.
+- GitHub Actions run `49094780626` passed all steps (install, type-check, unit tests and build) at commit `86ffaa48d85927aac250b322adeeb7b26195bf64`.
+- Further changes after that commit (workspace data model/helper, API bearer verification and README updates) have triggered another CI run; check its final result before treating the current head as verified.
 - No local interactive/browser testing was performed in this pass.
 - CI success is not a substitute for manual CV import, tailoring, autosave and PDF regression checks.
 
 ### Confirmed outstanding work / blockers
-1. **API authentication:** the current Express AI endpoints are not yet protected by Supabase bearer-token verification. The existing IP rate limiter is not sufficient for a public paid AI service. Preserve a deliberate guest-mode policy, but enforce authenticated user identity and server-side quotas for registered accounts before public launch.
+1. **API quotas:** signed-in AI requests now verify their Supabase access token; anonymous sandbox calls share a five-request-per-hour IP limit. Per-user plan entitlements, persistent quotas and abuse monitoring are still not enforced server-side. These remain public-launch blockers.
 2. **Supabase schema/RLS:** the deployed database schema and RLS policies are not available through repository inspection. Do not run migrations or alter existing user records until the live schema, policies and backup are reviewed.
 3. **Data architecture:** the current app still stores one `cv_data` and one `tailor_result` on the existing `users` record. Master Career Profile and independent CV documents are not implemented yet.
 4. **PDF:** export still uses html2canvas + jsPDF screenshot rendering. The text-based paginated document engine is not implemented.

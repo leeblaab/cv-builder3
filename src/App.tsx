@@ -266,7 +266,7 @@ export default function App() {
         ? tailorResult.tailoredCV
         : cvData;
       const suffix = previewData === "tailored" ? "_Tailored_CV" : "_CV";
-      const pdf = buildCVPdf(activeCV, previewStyle, pdfTemplate);
+      const pdf = await buildCVPdf(activeCV, previewStyle, pdfTemplate);
       pdf.save(sanitizePdfFilename(activeCV.personalInfo?.fullName || "Resume", suffix));
 
       // Usage is recorded only after the browser save action succeeds.

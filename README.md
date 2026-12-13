@@ -88,7 +88,7 @@ The Express AI endpoints verify Supabase access tokens for signed-in requests. A
 ## Current product limitations
 
 - PDF layouts are currently ATS Professional and Executive, with four separate color themes. The browser preview is structurally aligned with the PDF renderer, but exact line wrapping and pagination can differ.
-- Arabic support uses jsPDF's Arabic shaping and bidirectional-text handling with an embedded Noto Sans Arabic variable font. Complex mixed-direction content, additional scripts and real-world CVs still require manual visual validation.
+- Arabic support uses jsPDF's Arabic shaping and bidirectional-text handling with an embedded Noto Sans Arabic variable font. Automated tests verify Unicode font embedding, PDF parsing and page rasterization; RTL copy/paste order and mixed-direction presentation can still vary by PDF reader, so review real bilingual CVs in the target reader before release. Additional scripts are not yet covered.
 - Automated PDF tests cover font embedding, Unicode maps, page geometry and long-content pagination; they do not replace browser/PDF screenshot review.
 - The current data model stores one CV and one latest tailoring result per user.
 - AI tailoring is a single generation workflow; evidence mapping, per-change approval and full factual verification are planned.

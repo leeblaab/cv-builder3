@@ -29,6 +29,7 @@ import {
   documentEditorContent,
   documentThemeStyle,
 } from "./utils/cvWorkspaceSync";
+import { PLAN_LIMITS, getLocalUsage, setLocalUsage, type PlanId } from "./utils/usageLimits";
 
 export default function App() {
   const [cvData, setCVData] = useState<CVData>(initialCV);
@@ -48,7 +49,7 @@ export default function App() {
 
   // Subscription Plans & Usage states
   const [userPlan, setUserPlan] = useState<"free" | "pro" | "unlimited">("free");
-  const [monthlyUsage, setMonthlyUsage] = useState<number>(0);
+  const [monthlyUsage, setMonthlyUsage] = useState<number>(() => getLocalUsage());
   const [showBillingModal, setShowBillingModal] = useState(false);
   const [showRegisterRequiredModal, setShowRegisterRequiredModal] = useState(false);
 
@@ -68,8 +69,10 @@ export default function App() {
   useEffect(() => {
     if (!supabaseConfigured) {
       // No Supabase env: cloud auth/sync are off; local editing and the guest
-      // sandbox keep working without a live session.
+      // sandbox keep working without a live session. Quota comes from the
+      // browser-local monthly counter.
       setAuthLoading(false);
+      setMonthlyUsage(getLocalUsage());
       return;
     }
 
@@ -80,7 +83,8 @@ export default function App() {
         setLoadCompleted(false);
         setTailorResult(null);
         setUserPlan("free");
-        setMonthlyUsage(0);
+        // Signed out / guest: quota comes from the browser-local counter.
+        setMonthlyUsage(getLocalUsage());
         return;
       }
       setAuthLoading(true);
@@ -103,7 +107,11 @@ export default function App() {
             setTailorResult(data.tailor_result);
           }
           setUserPlan((data.plan as "free" | "pro" | "unlimited") ?? "free");
-          setMonthlyUsage(typeof data.monthly_usage === "number" ? data.monthly_usage : 0);
+          // Supabase-configured builds use the cloud counter; unconfigured
+          // builds fall back to the browser-local one.
+          setMonthlyUsage(
+            typeof data.monthly_usage === "number" ? data.monthly_usage : 0
+          );
         } else {
           // First time user, save default sample cvData
           const { error: insertError } = await supabase
@@ -219,10 +227,9 @@ export default function App() {
     setTailorResult(result);
     setPreviewData("tailored");
     
-    // Increment usage for registered users upon successful tailoring
-    if (!isGuestMode) {
-      incrementUsage();
-    }
+    // Tailoring consumes quota for guests too (tracked in the browser-local
+    // counter when Supabase is unconfigured); registered users use the cloud.
+    incrementUsage();
 
     // Scroll automatically down to result
     setTimeout(() => {
@@ -414,16 +421,18 @@ export default function App() {
     }
   };
 
-  const getLimitForPlan = (plan: "free" | "pro" | "unlimited") => {
-    if (plan === "free") return 5;
-    if (plan === "pro") return 30;
-    return 100;
-  };
+  const getLimitForPlan = (plan: PlanId) => PLAN_LIMITS[plan];
 
   const incrementUsage = async () => {
-    if (!user) return;
     const newUsage = monthlyUsage + 1;
     setMonthlyUsage(newUsage);
+
+    // Guests and Supabase-unconfigured builds track quota browser-locally.
+    if (!user || !supabaseConfigured) {
+      setLocalUsage(newUsage);
+      return;
+    }
+
     try {
       const { error } = await supabase
         .from("users")
@@ -453,6 +462,7 @@ export default function App() {
 
       setUserPlan(newPlan);
       setMonthlyUsage(0);
+      setLocalUsage(0);
     } catch (err) {
       console.error("Failed to complete mock upgrade:", err);
       throw err;
@@ -460,14 +470,14 @@ export default function App() {
   };
 
   const handleBeforeTailor = () => {
-    if (isGuestMode) {
-      // Testing for free is fully allowed!
-      return true;
-    }
-
+    // Guests get the free-tier quota, tracked in the browser-local counter.
     const limit = getLimitForPlan(userPlan);
     if (monthlyUsage >= limit) {
-      setShowBillingModal(true);
+      if (isGuestMode) {
+        setShowRegisterRequiredModal(true);
+      } else {
+        setShowBillingModal(true);
+      }
       return false; // prevent tailoring API trigger
     }
     return true; // allowed
@@ -527,6 +537,9 @@ export default function App() {
                 <div className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 border border-amber-100 rounded-xl text-xs font-semibold text-amber-700">
                   <Info className="w-4 h-4 text-amber-500" />
                   <span>Sandbox Guest Mode</span>
+                  <span className="text-[10px] bg-amber-600 text-white px-1.5 py-0.5 rounded-sm font-semibold">
+                    {monthlyUsage} / {getLimitForPlan(userPlan)}
+                  </span>
                 </div>
                 <button
                   type="button"

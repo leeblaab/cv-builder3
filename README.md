@@ -1,120 +1,105 @@
+# CV Builder 3
 
-# AI CV Builder & Tailorer
+A full-stack CV builder that helps candidates create, edit, import and tailor professional CVs using Google Gemini AI.
 
-A full-stack AI-powered CV builder that helps you create, edit, and tailor your resumes to job descriptions for ATS compatibility. Built with React, TypeScript, Tailwind CSS, Express, Google Gemini AI, and Firebase.
+**Product direction:** public-facing professional CV creation, built by evolving the existing application.
 
-Developed by **LeeBLaaB**
+## Current capabilities
 
-## Features
+- Manual CV editor for personal information, experience, education, projects, skills, languages and certifications.
+- Import PDF, DOCX and TXT files and extract structured CV information with Gemini.
+- Import and validate structured CV JSON.
+- AI-assisted tailoring against a supplied job description.
+- Four existing preview styles: classic, modern, tech and creative.
+- Browser print and current PDF export.
+- Supabase authentication and cloud persistence for the existing single-CV account model.
+- Guest sandbox with a stricter server-side AI request limit.
 
-- **Manual CV Editor**: Edit every section of your CV (personal info, experience, education, skills, etc.)
-- **Import CVs**: Upload PDF, DOCX, or TXT files to auto-populate your CV using AI parsing
-- **AI Tailoring**: Tailor your CV to any job description with Google Gemini AI
-- **Multiple Templates**: Choose from classic, modern, tech, or creative resume templates
-- **PDF Export**: Download your CV as a high-quality PDF
-- **Firebase Authentication**: Sign in/register with email/password or Google
-- **Cloud Sync**: Automatically save your CVs to Firebase Firestore
-- **Usage Tracking**: Track monthly CV generations and downloads with tiered limits
-- **Guest Sandbox Mode**: Try the app without creating an account
-
-## Tech Stack
+## Technology
 
 ### Frontend
-- React 19
-- TypeScript
-- Tailwind CSS
+- React 19 and TypeScript
 - Vite
-- html2canvas
-- jsPDF
-- Lucide React Icons
+- Tailwind CSS 4
+- Lucide React
+- html2canvas and jsPDF (current image-based PDF export)
 
 ### Backend
-- Express.js
-- TypeScript
-- Google Gemini AI (via @google/genai)
-- pdf-parse (PDF parsing)
-- mammoth (DOCX parsing)
-- express-rate-limit (rate limiting)
+- Express and TypeScript
+- Google Gemini via @google/genai
+- pdf-parse for PDF text extraction
+- mammoth for DOCX extraction
+- express-rate-limit
 
-### Authentication & Database
-- Firebase Auth
-- Firebase Firestore
+### Authentication and persistence
+- Supabase Auth
+- Supabase database
+- Supabase public/anon key in the browser; never put a service-role key in frontend configuration.
 
-## Getting Started
+## Development setup
 
-### Prerequisites
+### Requirements
+- Node.js 22 recommended.
+- A Gemini API key.
+- A Supabase project with the required Auth providers configured.
 
-- Node.js (v18 or higher)
-- A Google Cloud account with a Gemini API key
-- A Firebase project with Auth and Firestore enabled
+### Install and configure
 
-### Installation
+    npm install
+    cp .env.example .env
 
-1. Clone the repository:
-   ```bash
-   git clone <your-repo-url>
-   cd cv-builder
-   ```
+Configure the following values in .env:
 
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
+- GEMINI_API_KEY
+- VITE_SUPABASE_URL
+- VITE_SUPABASE_ANON_KEY
 
-3. Set up environment variables:
-   - Copy `.env.example` to `.env`
-   - Add your `GEMINI_API_KEY` (get one from [Google AI Studio](https://ai.google.dev/))
-   - Make sure your Firebase config is in `firebase-applet-config.json`
+The Vite-prefixed Supabase values are used by the browser and the Express API's Supabase token verification. They are public project URL/anon-key values, not service-role credentials.
 
-4. Run the development server:
-   ```bash
-   npm run dev
-   ```
-   The app will be available at `http://localhost:3000`
+### Run locally
 
-## Firebase Setup
+    npm run dev
 
-1. Create a Firebase project at https://console.firebase.google.com/
-2. Enable **Email/Password** and **Google** sign-in providers in Authentication > Sign-in method
-3. Add `localhost` to the Authorized domains in Authentication > Settings
-4. Create a Firestore database in Test mode (for development; update rules for production)
-5. Download your Firebase config and update `firebase-applet-config.json`
+The development server runs on http://localhost:3000.
 
-## Building for Production
+### Verify changes
 
-```bash
-npm run build
-```
+    npm run lint
+    npm test
+    npm run build
 
-This creates a `dist` directory with both client and server code.
+GitHub Actions runs the same type-check, unit-test and production-build steps for pushes to main and codex/** branches, and pull requests targeting main.
 
-## Project Structure
+## Supabase setup and security
 
-```
-cv-builder/
-├── assets/
-├── src/
-│   ├── components/
-│   │   ├── AuthScreen.tsx
-│   │   ├── BillingModal.tsx
-│   │   ├── CVForm.tsx
-│   │   ├── CVImport.tsx
-│   │   ├── CVPreview.tsx
-│   │   ├── JobTailor.tsx
-│   │   ├── LandingPage.tsx
-│   │   └── TailoredResult.tsx
-│   ├── App.tsx
-│   ├── firebase.ts
-│   ├── initialCV.ts
-│   ├── main.tsx
-│   └── types.ts
-├── .env.example
-├── firebase-applet-config.json
-├── server.ts
-├── tsconfig.json
-├── vite.config.ts
-└── package.json
-```
+1. Create a Supabase project.
+2. Configure the authentication providers that the deployment will offer.
+3. Set the project URL and anon key in the environment.
+4. Verify the deployed database schema and Row Level Security (RLS) policies before using real candidate data.
+5. Ensure every user-owned record is restricted to its authenticated owner.
+
+The current application still uses the legacy single-CV users record shape. The Master Career Profile and independent CV document tables are planned but have not been migrated. Do not apply a database migration based only on this README.
+
+The Express AI endpoints verify Supabase access tokens for signed-in requests. Anonymous sandbox requests are subject to a shared IP-based guest limit. Per-user subscription quotas and paid entitlements are not yet enforced server-side; the current plan/usage implementation is transitional and must not be treated as production billing/security.
+
+## Current product limitations
+
+- PDF export is currently image-based; selectable text and reliable multi-page pagination are planned.
+- The current data model stores one CV and one latest tailoring result per user.
+- Templates and themes are still combined in the existing preview style selector.
+- AI tailoring is a single generation workflow; evidence mapping, per-change approval and full factual verification are planned.
+- Subscription checkout is disabled until real payment processing and server-side entitlements are implemented.
+- Live Supabase schema/RLS and production deployment configuration must be reviewed before public launch.
+
+## Development strategy
+
+See docs/DEVELOPMENT_STRATEGY.md for the approved product direction, target architecture, phased roadmap and delivery rules.
+
+See docs/IMPLEMENTATION_LOG.md for changes, verification status and open blockers.
+
+## Legacy configuration
+
+Firebase configuration and Firestore rules remain in the repository pending a complete usage/deployment audit. They are not the active authentication/database integration described by the current application code. Do not remove them until all runtime and deployment references have been checked.
 
 ## License
 

@@ -2,6 +2,7 @@ import React, { useState, useRef } from "react";
 import { Upload, FileText, AlertCircle, Loader2 } from "lucide-react";
 import { CVData } from "../types";
 import { parseCVData } from "../utils/cvValidation";
+import { getApiRequestHeaders } from "../utils/apiRequest";
 
 interface CVImportProps {
   onImportSuccess: (data: CVData) => void;
@@ -46,7 +47,7 @@ export default function CVImport({ onImportSuccess }: CVImportProps) {
     try {
       const response = await fetch("/api/parse-cv", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: await getApiRequestHeaders(),
         body: JSON.stringify({ text: textToParse }),
       });
 

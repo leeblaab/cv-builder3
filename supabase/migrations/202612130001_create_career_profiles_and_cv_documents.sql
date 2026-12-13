@@ -81,7 +81,8 @@ create policy "cv_documents_insert_own"
     and exists (
       select 1
       from public.career_profiles profile
-      where profile.id = profile_id
+      where profile.id = cv_documents.profile_id
+        and profile.user_id = cv_documents.user_id
         and profile.user_id = auth.uid()
     )
   );
@@ -95,7 +96,8 @@ create policy "cv_documents_update_own"
     and exists (
       select 1
       from public.career_profiles profile
-      where profile.id = profile_id
+      where profile.id = cv_documents.profile_id
+        and profile.user_id = cv_documents.user_id
         and profile.user_id = auth.uid()
     )
   );

@@ -52,6 +52,16 @@
 7. **Firebase cleanup:** Firebase dependency/configuration remains in the repository pending a complete import/runtime/deployment trace. Do not remove it based on configuration files alone.
 8. **Billing/entitlements:** simulated checkout UI is disabled, but legacy plan and usage logic remains in the app. Replace it with server-enforced entitlements only after the account/database model is verified.
 
+### 2026-12-13 — Text-based PDF renderer foundation
+
+- Added `src/utils/cvPdf.ts`, a selectable-text A4 PDF renderer using jsPDF text primitives rather than rasterizing the preview.
+- Added single-column ATS-oriented document flow with wrapped text, page overflow handling, section headings, consistent margins and page numbering.
+- Included experience, education, skills, projects, certifications, languages and contact details.
+- Replaced the screenshot/html2canvas exporter in `App.tsx`; exports now use the active original or tailored CV data directly.
+- Added PDF renderer tests for PDF structure, multi-page output and safe filenames.
+- Removed html2canvas from the active export path; dependency cleanup is deferred until a full usage trace.
+- Limitations: renderer currently uses jsPDF's built-in Helvetica fonts (no custom font embedding), has one professional single-column layout, and requires visual inspection with representative CVs. Unicode coverage is limited by built-in PDF fonts; multilingual output and typography need a later font-embedding pass.
+
 ### Next work package
 - Confirm the latest CI run is green.
 - Complete a source-level API authentication design that respects the existing guest sandbox.
